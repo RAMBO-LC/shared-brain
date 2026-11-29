@@ -138,9 +138,20 @@ export const commands: Command[] = [
     id: 'file:delete',
     label: 'Delete current note',
     category: 'File',
+    hotkey: 'Ctrl+Shift+Backspace',
     run: () => {
       const path = currentPath();
       if (path) store().requestDelete(path, 'file');
+    },
+  },
+  {
+    id: 'file:use-context',
+    label: 'Use current note in Context Studio',
+    category: 'File',
+    hotkey: 'Ctrl+Shift+L',
+    run: () => {
+      const path = currentPath();
+      if (path) store().focusContextNote(path);
     },
   },
   {
@@ -265,7 +276,7 @@ export const commands: Command[] = [
     run: () => store().openGraph(),
   },
   { id: 'view:context-studio', label: 'Open Context Studio', category: 'View', run: () => store().openToolTab(STUDIO_TAB) },
-  { id: 'view:prompt-lab', label: 'Open Prompt Lab', category: 'View', run: () => store().openToolTab(LAB_TAB) },
+  { id: 'view:prompt-lab', label: 'Open Prompt Lab', category: 'View', hotkey: 'Ctrl+Shift+P', run: () => store().openToolTab(LAB_TAB) },
   {
     id: 'view:graph-local',
     label: 'Open graph around current note',

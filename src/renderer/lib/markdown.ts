@@ -26,6 +26,7 @@ export interface MarkdownContext {
   sourcePath: string;
   allPaths: string[];
   getContent: (path: string) => string | undefined;
+  readOnly?: boolean;
 }
 
 const SAFE_PROTOCOLS = /^(?:(?:https?|mailto|tel|vaultfile):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i;
@@ -206,7 +207,7 @@ function embedHtml(
 function indexTaskCheckboxes(html: string): string {
   let index = 0;
   return html.replace(/<input\b[^>]*class="task-list-item-checkbox"[^>]*>/g, (match) =>
-    match.replace(/>$/, ` data-task-index="${index++}">`),
+    /\sdisabled(?:[\s=>]|$)/.test(match) ? match : match.replace(/>$/, ` data-task-index="${index++}">`),
   );
 }
 
@@ -230,7 +231,7 @@ function createMarkdown(
     tabIndex: false,
   });
   md.use(footnote);
-  md.use(taskLists, { enabled: true, label: true, labelAfter: true });
+  md.use(taskLists, { enabled: !context.readOnly && depth === 0, label: true, labelAfter: true });
 
   md.inline.ruler.before('image', 'vault_embed', (state: StateInline, silent: boolean) => {
     const start = state.pos;

@@ -16,6 +16,8 @@ import type {
 import {
   defaultWorkspace,
   GRAPH_TAB,
+  OVERVIEW_TAB,
+  STUDIO_TAB,
   isToolTab,
   SETTINGS_TAB,
   emptyLinks,
@@ -36,7 +38,7 @@ const DEFAULT_SETTINGS: SettingsBundle = {
   vault: {
     alwaysUpdateLinks: false,
     autoPairBrackets: true,
-    defaultViewMode: 'source',
+    defaultViewMode: 'reading',
     newFileLocation: 'root',
     newFileFolderPath: '/',
     attachmentFolderPath: '/',
@@ -61,6 +63,7 @@ const INITIAL_UI: UIState = {
   quickOpenOpen: false,
   settingsSection: 'editor',
   graphScopes: {},
+  contextNotes: {},
   focusSearchNonce: 0,
   closePrompt: null,
   deleteTarget: null,
@@ -408,6 +411,12 @@ export const useStore = create<AppStore>()(
         });
       }
 
+      if (!data.workspace) {
+        const pane = workspace.panes[0]!;
+        pane.tabs = [OVERVIEW_TAB];
+        pane.activeTab = OVERVIEW_TAB;
+      }
+
       const histories: Record<string, { stack: string[]; index: number }> = {};
       for (const pane of workspace.panes) {
         histories[pane.id] = {
@@ -430,6 +439,7 @@ export const useStore = create<AppStore>()(
         state.buffers = buffers;
         state.histories = histories;
         state.ui.graphScopes = {};
+        state.ui.contextNotes = {};
         state.lastVaultId = data.vault.id;
         state.bootError = null;
       });
@@ -461,8 +471,7 @@ export const useStore = create<AppStore>()(
         pane.activeTab = path;
         draft.workspace.activePaneId = paneId;
         if (!draft.buffers[path]) draft.buffers[path] = emptyBuffer(path);
-        const mode = options.viewMode ?? draft.workspace.viewModes[path] ?? draft.settings.vault.defaultViewMode;
-        draft.workspace.viewModes[path] = mode;
+        if (options.viewMode) draft.workspace.viewModes[path] = options.viewMode;
         draft.workspace.recentFiles = [path, ...draft.workspace.recentFiles.filter((entry) => entry !== path)].slice(0, 40);
         if (!options.skipHistory) pushHistory(draft, paneId, path);
       });
@@ -534,6 +543,7 @@ export const useStore = create<AppStore>()(
         if (!pane) return;
         const index = pane.tabs.indexOf(path);
         if (path === GRAPH_TAB) delete draft.ui.graphScopes[paneId];
+        if (path === STUDIO_TAB) delete draft.ui.contextNotes[paneId];
         pane.tabs = pane.tabs.filter((tab) => tab !== path);
         if (pane.activeTab === path) {
           pane.activeTab = pane.tabs[Math.min(Math.max(index, 0), pane.tabs.length - 1)] ?? null;
@@ -594,6 +604,9 @@ export const useStore = create<AppStore>()(
       set((draft) => {
         if (draft.workspace.panes.length > 1) {
           const first = draft.workspace.panes[0]!;
+          for (const pane of draft.workspace.panes.slice(1)) {
+            delete draft.ui.contextNotes[pane.id];
+          }
           draft.workspace.panes = [first];
           draft.workspace.activePaneId = first.id;
           return;
@@ -629,6 +642,7 @@ export const useStore = create<AppStore>()(
         }
         delete draft.histories[paneId];
         delete draft.ui.graphScopes[paneId];
+        delete draft.ui.contextNotes[paneId];
         if (!pane) return;
         for (const tab of pane.tabs) {
           const stillOpen = draft.workspace.panes.some((candidate) => candidate.tabs.includes(tab));
@@ -767,6 +781,16 @@ export const useStore = create<AppStore>()(
       get().setViewMode(path, current === 'source' ? 'reading' : 'source');
     },
 
+    focusContextNote: (path, paneId = get().workspace.activePaneId) => {
+      if (!isMarkdownPath(path)) return;
+      set(draft => { draft.ui.contextNotes[paneId] = path; });
+      get().openToolTab(STUDIO_TAB, { paneId });
+    },
+
+    clearContextNote: (paneId) => {
+      set(draft => { delete draft.ui.contextNotes[paneId]; });
+    },
+
     setCursor: (path, cursor) => {
       set((draft) => {
         const buffer = draft.buffers[path];
@@ -799,7 +823,7 @@ export const useStore = create<AppStore>()(
         draft.tree = result.data.tree;
         draft.links = result.data.links;
       });
-      await get().openNote(result.data.path);
+      await get().openNote(result.data.path, { viewMode: 'source' });
     },
 
     createFolder: async (parentDir, name) => {
@@ -869,15 +893,37 @@ export const useStore = create<AppStore>()(
         draft.workspace.recentFiles = draft.workspace.recentFiles.filter(
           (file) => !isUnder(file, target.path),
         );
+        for (const [paneId, path] of Object.entries(draft.ui.contextNotes)) {
+          if (path && isUnder(path, target.path)) delete draft.ui.contextNotes[paneId];
+        }
+        for (const scope of Object.values(draft.ui.graphScopes)) {
+          if (scope.path && isUnder(scope.path, target.path)) {
+            scope.path = null;
+            scope.depth = 0;
+          }
+        }
+        for (const path of Object.keys(draft.workspace.viewModes)) {
+          if (isUnder(path, target.path)) delete draft.workspace.viewModes[path];
+        }
         draft.workspace.expandedFolders = draft.workspace.expandedFolders.filter(
           (folder) => !isUnder(folder, target.path),
         );
         for (const pane of draft.workspace.panes) {
           const tabs = pane.tabs.filter((tab) => !isUnder(tab, target.path));
-          if (pane.activeTab && isUnder(pane.activeTab, target.path)) {
+          const removedActive = pane.activeTab && isUnder(pane.activeTab, target.path);
+          if (removedActive) {
             pane.activeTab = tabs[0] ?? null;
           }
           pane.tabs = tabs;
+          const history = draft.histories[pane.id];
+          if (history) {
+            const remains = (path: string) => !isUnder(path, target.path);
+            history.index = history.stack.slice(0, history.index + 1).filter(remains).length - 1;
+            history.stack = history.stack.filter(remains);
+            if (removedActive && pane.activeTab && history.stack[history.index] !== pane.activeTab) {
+              pushHistory(draft, pane.id, pane.activeTab);
+            }
+          }
         }
         for (const key of Object.keys(draft.buffers)) {
           if (isUnder(key, target.path)) {
@@ -935,6 +981,9 @@ export const useStore = create<AppStore>()(
           modes[remap(key, path, newPath)] = mode;
         }
         draft.workspace.viewModes = modes;
+        for (const [paneId, focused] of Object.entries(draft.ui.contextNotes)) {
+          if (focused) draft.ui.contextNotes[paneId] = remap(focused, path, newPath);
+        }
         for (const pane of draft.workspace.panes) {
           pane.tabs = pane.tabs.map((tab) => remap(tab, path, newPath));
           if (pane.activeTab) pane.activeTab = remap(pane.activeTab, path, newPath);
@@ -998,7 +1047,7 @@ export const useStore = create<AppStore>()(
         draft.tree = result.data.tree;
         draft.links = result.data.links;
       });
-      await get().openNote(path);
+      await get().openNote(path, { viewMode: 'source' });
     },
 
     toggleFolder: (path) => {

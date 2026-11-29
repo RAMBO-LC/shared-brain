@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowUpRight, GitMerge, Sparkles } from 'lucide-react';
 import type { BrainCitation, BrainExplanation, BrainPacket } from '@shared/brain';
+import { PacketPreview } from '../reading/PacketPreview';
 
 export type ReasoningSettings = { temperature: string; topP: string; maxOutputTokens: string };
 
@@ -65,9 +66,7 @@ export function PromptLab({ hidden, packet, original, roleTitle, reasoning, onRe
         {comparison !== 'prepared' && <label>Original prompt
           <textarea className="brain-packet" readOnly value={original} rows={8} />
         </label>}
-        {comparison !== 'original' && <label>Markdown context packet
-          <textarea className="brain-packet" readOnly value={packet.markdown} rows={8} />
-        </label>}
+        {comparison !== 'original' && <PacketPreview markdown={packet.markdown} onOpen={onOpen} />}
       </div>
       <section className="lab-explain">
         <form onSubmit={event => { event.preventDefault(); void explain(); }}>

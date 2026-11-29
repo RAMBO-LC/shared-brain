@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { Columns2, Copy, ExternalLink, FlaskConical, Layers3, Network, Plus, Rows2, Settings, X } from 'lucide-react';
+import { Columns2, Copy, ExternalLink, FlaskConical, Layers3, LayoutGrid, Network, Plus, Rows2, Settings, Trash2, UsersRound, X } from 'lucide-react';
 import { noteTitle } from '@shared/paths';
 import { absoluteVaultPath, copyText } from '../../lib/clipboard';
-import { GRAPH_TAB, LAB_TAB, SETTINGS_TAB, STUDIO_TAB, TOOL_TITLES, isToolTab } from '../../store/types';
+import { GRAPH_TAB, LAB_TAB, OVERVIEW_TAB, ROLES_TAB, SETTINGS_TAB, STUDIO_TAB, TOOL_TITLES, isToolTab } from '../../store/types';
 import { useStore } from '../../store/useStore';
 import { IconButton } from '../ui/IconButton';
 import { ContextMenu, type ContextMenuItem } from '../ui/ContextMenu';
@@ -24,6 +24,9 @@ const api = window.vaultApi;
 
 export function TabStrip({ paneId, tabs, activeTab }: TabStripProps) {
   const buffers = useStore((state) => state.buffers);
+  const permanent = useStore(state => state.settings.vault.trashOption === 'permanent');
+  const requestDelete = useStore(state => state.requestDelete);
+  const focusContextNote = useStore(state => state.focusContextNote);
   const vaultRoot = useStore((state) => state.vault?.path ?? '');
   const paneCount = useStore((state) => state.workspace.panes.length);
   const splitDirection = useStore((state) => state.workspace.splitDirection);
@@ -84,6 +87,11 @@ export function TabStrip({ paneId, tabs, activeTab }: TabStripProps) {
           onSelect: () => void openToSide(menu.path, 'horizontal'),
         },
         ...(isToolTab(menu.path) ? [] : [{
+          label: 'Use note in Context Studio',
+          icon: <Layers3 size={14} />,
+          separatorBefore: true,
+          onSelect: () => focusContextNote(menu.path, paneId),
+        }, {
           label: 'Copy path',
           icon: <Copy size={14} />,
           separatorBefore: true,
@@ -114,6 +122,12 @@ export function TabStrip({ paneId, tabs, activeTab }: TabStripProps) {
           label: 'Show in system explorer',
           icon: <ExternalLink size={14} />,
           onSelect: () => void api.reveal(menu.path),
+        }, {
+          label: permanent ? 'Delete permanently…' : 'Move to trash…',
+          icon: <Trash2 size={14} />,
+          danger: true,
+          separatorBefore: true,
+          onSelect: () => requestDelete(menu.path, 'file'),
         }]),
       ]
     : [];
@@ -125,7 +139,7 @@ export function TabStrip({ paneId, tabs, activeTab }: TabStripProps) {
         const isActive = path === activeTab;
         const tool = isToolTab(path);
         const title = tool ? TOOL_TITLES[path] : noteTitle(path);
-        const Icon = path === GRAPH_TAB ? Network : path === STUDIO_TAB ? Layers3 : path === LAB_TAB ? FlaskConical : path === SETTINGS_TAB ? Settings : null;
+        const Icon = path === GRAPH_TAB ? Network : path === STUDIO_TAB ? Layers3 : path === LAB_TAB ? FlaskConical : path === SETTINGS_TAB ? Settings : path === OVERVIEW_TAB ? LayoutGrid : path === ROLES_TAB ? UsersRound : null;
         return (
           <div
             key={path}

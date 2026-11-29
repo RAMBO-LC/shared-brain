@@ -177,6 +177,24 @@ test('retrieval settings gate notes, follow links and cap additions without cutt
   }
 });
 
+test('a selected note takes priority without bypassing role visibility', () => {
+  const note = 'roles/runner/runbook.md';
+  const notes = [
+    parseNote('runner', 'roles/runner/runner.md', '# Runner\n\nOperate services.'),
+    parseNote('reviewer', 'roles/reviewer/reviewer.md', '# Reviewer\n\nReview changes.'),
+    parseNote('roles/runner/runbook', note, 'Follow the runbook. This procedure links to [[fallback]].'),
+    parseNote('fallback', 'notes/fallback.md', 'Use the standby cluster.'),
+    parseNote('another', 'notes/another.md', 'Cucumber inventory.'),
+  ];
+  const retrieval = { ranking: 'task', linkDepth: 1, maxPassages: 1, includeSources: true, includeHandoffs: true };
+  const first = packetFor({ role: 'runner', task: 'Cucumber', focusPath: note, retrieval }, notes);
+  assert.ok(first.included.some(citation => citation.path === note && citation.reasons.includes('Selected from the vault')));
+  assert.ok(!first.included.some(citation => citation.path === 'notes/another.md'));
+  const linked = packetFor({ role: 'runner', task: 'Cucumber', focusPath: note, retrieval: { ...retrieval, maxPassages: 4 } }, notes);
+  assert.ok(linked.included.some(citation => citation.path === 'notes/fallback.md'));
+  assert.throws(() => packetFor({ focusPath: note }, notes), /outside this role/);
+});
+
 test('reasoning model settings reject invalid sampling parameters before spawning Python', async () => {
   await assert.rejects(() => explainPacket({
     included: 1, reused: 0, modelSaved: 0, trimmedBytes: 0, packetBytes: 120,

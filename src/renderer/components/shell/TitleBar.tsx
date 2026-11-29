@@ -1,13 +1,12 @@
 import {
   ArrowLeft,
   ArrowRight,
+  BrainCircuit,
   Moon,
-  Network,
   PanelLeft,
   PanelRight,
   Plus,
   Search,
-  Settings,
   Sun,
 } from 'lucide-react';
 import { useStore } from '../../store/useStore';
@@ -24,8 +23,6 @@ export function TitleBar({ leftOpen, rightOpen, rightAvailable, onToggleSidebar 
   const createNote = useStore((state) => state.createNote);
   const goBack = useStore((state) => state.goBack);
   const goForward = useStore((state) => state.goForward);
-  const openGraph = useStore((state) => state.openGraph);
-  const setSettingsOpen = useStore((state) => state.setSettingsOpen);
   const updateAppearance = useStore((state) => state.updateAppearance);
 
   const canBack = !!history && history.index > 0;
@@ -41,7 +38,7 @@ export function TitleBar({ leftOpen, rightOpen, rightAvailable, onToggleSidebar 
           onClick={() => void showPicker()}
           title="Switch vault"
         >
-          <span className="vault-dot" />
+          <span className="vault-mark"><BrainCircuit size={16} /></span>
           <span className="truncate">Shared Brain</span>
         </button>
         <span className="title-divider" />
@@ -58,6 +55,7 @@ export function TitleBar({ leftOpen, rightOpen, rightAvailable, onToggleSidebar 
           type="button"
           className="search-strip"
           onClick={() => focusSearch()}
+          aria-label="Search vault"
           title="Search the vault (Ctrl+Shift+F)"
         >
           <Search size={14} />
@@ -84,17 +82,11 @@ export function TitleBar({ leftOpen, rightOpen, rightAvailable, onToggleSidebar 
         >
           <PanelRight size={16} />
         </IconButton>}
-        <IconButton label="Graph view (Ctrl+G)" onClick={() => openGraph()}>
-          <Network size={16} />
-        </IconButton>
         <IconButton
           label={dark ? 'Use light theme' : 'Use dark theme'}
           onClick={() => void updateAppearance({ theme: dark ? 'light' : 'dark' })}
         >
           {dark ? <Sun size={16} /> : <Moon size={16} />}
-        </IconButton>
-        <IconButton label="Settings (Ctrl+,)" onClick={() => setSettingsOpen(true)}>
-          <Settings size={16} />
         </IconButton>
       </div>
     </header>

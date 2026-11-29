@@ -12,11 +12,15 @@ npm run dev
 ```
 
 1. Select **Open demo vault**.
-2. Open **Context studio** from the layers icon in the left ribbon.
+2. Open a note from **Overview** to see its rendered Markdown, or select **Prepare context** to open Context Studio.
 3. Choose **Reviewer**, select **Try an invitation review**, and compile the context. Use the status bar zoom buttons to adjust the workspace.
 4. Inspect the citations, then copy the packet into your coding agent. Once the agent has the packet, select **Mark as sent** beside **Copy packet** and compile a follow-up to see which passages are reused. Use **Start fresh** after switching conversations or after your agent compacts its history.
 
 For your own project, open a vault folder and add roles from Context studio. Use the regular editor for Markdown notes and decisions. The studio can create a handoff between two roles. The vault graph shows role inheritance, tagged memories, and handoff participants alongside ordinary note links. You can version the vault with Git alongside your code or in a dedicated team repository. Workspaces and model data stay local. Collaboration in this version uses your existing Git workflow.
+
+Use **Roles** to browse role profiles and expand their folders. Notes have **Preview** and **Edit** controls. Context Studio and Prompt Lab render compiled Markdown with a **Source** control for inspecting the exact text copied by **Copy packet**.
+
+Right-click a note in the file tree, its tab, preview, or editor to find file actions. **Use note in Context Studio** gives that note priority during retrieval while respecting role visibility and the byte budget. Use **Move to trash** from the same menu to remove a file. Ctrl/Cmd+Shift+L selects the current note as context. Ctrl/Cmd+Shift+Backspace moves it to the trash from preview. Ctrl/Cmd+Shift+P opens Prompt Lab, and Ctrl/Cmd+Enter compiles context from the prompt field.
 
 ## Vault format
 

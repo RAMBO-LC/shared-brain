@@ -199,6 +199,7 @@ export function ReadingView({ path, content }: ReadingViewProps) {
 
     const checkbox = element.closest<HTMLInputElement>('input.task-list-item-checkbox');
     if (checkbox) {
+      if (checkbox.disabled) return;
       event.preventDefault();
       const index = Number(checkbox.dataset.taskIndex);
       const buffer = useStore.getState().buffers[path];
@@ -435,6 +436,8 @@ export function ReadingView({ path, content }: ReadingViewProps) {
         <div
           ref={bodyRef}
           className="markdown-body"
+          role="region"
+          aria-label="Markdown preview"
           onClick={onClick}
           onContextMenu={onContextMenu}
           // The HTML is produced by markdown-it and then sanitised by DOMPurify in

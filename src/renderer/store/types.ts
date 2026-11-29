@@ -67,6 +67,7 @@ export interface UIState {
   quickOpenOpen: boolean;
   settingsSection: SettingsSection;
   graphScopes: Record<string, { path: string | null; depth: GraphDepth }>;
+  contextNotes: Record<string, string | undefined>;
   focusSearchNonce: number;
   closePrompt: ClosePrompt | null;
   deleteTarget: { path: string; kind: 'file' | 'folder' } | null;
@@ -127,6 +128,8 @@ export interface AppStore {
   reloadNote: (path: string) => Promise<void>;
   keepMine: (path: string) => Promise<void>;
   setViewMode: (path: string, mode: ViewMode) => void;
+  focusContextNote: (path: string, paneId?: string) => void;
+  clearContextNote: (paneId: string) => void;
   toggleReadingView: (path: string) => void;
   setCursor: (path: string, cursor: { line: number; ch: number }) => void;
   setScroll: (path: string, scrollTop: number) => void;
@@ -218,13 +221,17 @@ export function defaultWorkspace(): PersistedWorkspaceV1 {
 
 /** A workspace tab ID. All filesystem tabs are Markdown paths. */
 export const GRAPH_TAB = ':graph';
+export const OVERVIEW_TAB = ':overview';
+export const ROLES_TAB = ':roles';
 export const STUDIO_TAB = ':context-studio';
 export const LAB_TAB = ':prompt-lab';
 export const SETTINGS_TAB = ':settings';
 export const TOOL_TITLES = {
+  [OVERVIEW_TAB]: 'Overview',
+  [ROLES_TAB]: 'Roles',
   [GRAPH_TAB]: 'Graph',
-  [STUDIO_TAB]: 'Context studio',
-  [LAB_TAB]: 'Prompt lab',
+  [STUDIO_TAB]: 'Context Studio',
+  [LAB_TAB]: 'Prompt Lab',
   [SETTINGS_TAB]: 'Settings',
 };
 export type ToolTab = keyof typeof TOOL_TITLES;

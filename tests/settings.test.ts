@@ -49,7 +49,7 @@ describe('vault settings', () => {
     const store = new VaultSettingsStore(root);
     const loaded = await store.load();
     expect(loaded.settings.tabSize).toBe(8);
-    expect(loaded.settings.defaultViewMode).toBe('source');
+    expect(loaded.settings.defaultViewMode).toBe('reading');
 
     const updated = await store.updateVault({ readableLineLength: false });
     expect(updated.readableLineLength).toBe(false);

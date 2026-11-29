@@ -14,7 +14,7 @@ function editorFocused(target: EventTarget | null): boolean {
 export function useGlobalHotkeys(): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented || event.isComposing) return;
       const mod = event.ctrlKey || event.metaKey;
       const key = event.key;
       const lower = key.toLowerCase();
@@ -35,6 +35,12 @@ export function useGlobalHotkeys(): void {
       }
 
       if (event.shiftKey) {
+        if (lower === 'l') return run('file:use-context');
+        if (lower === 'p') return run('view:prompt-lab');
+        if ((key === 'Backspace' || key === 'Delete') && !event.repeat &&
+            !(event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"]'))) {
+          return run('file:delete');
+        }
         if (lower === 'n') return run('file:new-folder');
         if (lower === 'f') return run('search:focus');
         if (lower === 'b') return run('view:toggle-right');

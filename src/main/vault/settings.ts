@@ -13,7 +13,7 @@ import { atomicWriteAbsolute, pathExists } from './fsops';
 export const DEFAULT_VAULT_SETTINGS: VaultSettings = {
   alwaysUpdateLinks: false,
   autoPairBrackets: true,
-  defaultViewMode: 'source',
+  defaultViewMode: 'reading',
   newFileLocation: 'root',
   newFileFolderPath: '/',
   attachmentFolderPath: '/',
@@ -105,7 +105,7 @@ export function sanitizeVaultSettings(raw: Record<string, unknown>): VaultSettin
   return {
     alwaysUpdateLinks: asBoolean(raw.alwaysUpdateLinks, DEFAULT_VAULT_SETTINGS.alwaysUpdateLinks),
     autoPairBrackets: asBoolean(raw.autoPairBrackets, DEFAULT_VAULT_SETTINGS.autoPairBrackets),
-    defaultViewMode: asEnum(raw.defaultViewMode, ['source', 'reading'] as const, 'source'),
+    defaultViewMode: asEnum(raw.defaultViewMode, ['source', 'reading'] as const, DEFAULT_VAULT_SETTINGS.defaultViewMode),
     newFileLocation: asEnum(
       raw.newFileLocation,
       ['root', 'current', 'folder'] as const,

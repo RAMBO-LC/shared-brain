@@ -15,6 +15,7 @@ export interface BrainRetrieval {
 export interface BrainRequest {
   role: string;
   task: string;
+  focusPath?: string;
   budget?: number;
   previous?: BrainManifest;
   retrieval?: BrainRetrieval;

@@ -11,11 +11,12 @@ import {
   Folder,
   FolderOpen,
   FolderPlus,
+  Layers3,
   MoreHorizontal,
   RefreshCw,
   Trash2,
 } from 'lucide-react';
-import { basename, dirname, noteTitle } from '@shared/paths';
+import { basename, dirname, isMarkdownPath, noteTitle } from '@shared/paths';
 import type { VaultNode } from '@shared/types';
 import { absoluteVaultPath, copyText } from '../../lib/clipboard';
 import { activePathOf, useStore } from '../../store/useStore';
@@ -59,6 +60,8 @@ export function FileExplorer() {
   const duplicateEntry = useStore((state) => state.duplicateEntry);
   const renameEntry = useStore((state) => state.renameEntry);
   const requestDelete = useStore((state) => state.requestDelete);
+  const focusContextNote = useStore(state => state.focusContextNote);
+  const permanent = useStore(state => state.settings.vault.trashOption === 'permanent');
   const openToSide = useStore((state) => state.openToSide);
   const toggleFolder = useStore((state) => state.toggleFolder);
   const pushToast = useStore((state) => state.pushToast);
@@ -123,6 +126,11 @@ export function FileExplorer() {
                 icon: <Columns2 size={14} />,
                 onSelect: () => void openToSide(menu.path, 'vertical'),
               },
+              ...(isMarkdownPath(menu.path) ? [{
+                label: 'Use note in Context Studio',
+                icon: <Layers3 size={14} />,
+                onSelect: () => focusContextNote(menu.path),
+              }] : []),
             ]
           : [
               {
@@ -163,8 +171,9 @@ export function FileExplorer() {
           onSelect: () => void window.vaultApi.reveal(menu.path),
         },
         {
-          label: 'Move to trash',
+          label: permanent ? 'Delete permanently…' : 'Move to trash…',
           icon: <Trash2 size={14} />,
+          shortcut: 'Delete',
           danger: true,
           separatorBefore: true,
           onSelect: () => requestDelete(menu.path, menu.kind),

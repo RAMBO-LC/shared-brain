@@ -95,15 +95,26 @@ function WorkspaceShell() {
   const setLeftWidth = useStore((state) => state.setLeftWidth);
   const setRightWidth = useStore((state) => state.setRightWidth);
   const searchNonce = useStore(state => state.ui.focusSearchNonce);
-  useEffect(() => {
-    if (compact && searchNonce) setDrawer('left');
-  }, [searchNonce, compact]);
-  const showLeft = compact ? drawer === 'left' : leftOpen;
   const tab = panes.find(pane => pane.id === activePaneId)?.activeTab;
   const noteTools = !tab || !isToolTab(tab);
+  const floatingLeft = compact || !noteTools;
+  useEffect(() => { setDrawer(null); }, [tab]);
+  useEffect(() => {
+    if (searchNonce) setDrawer('left');
+  }, [searchNonce]);
+  const showLeft = floatingLeft ? drawer === 'left' : leftOpen;
   const showRight = noteTools && (compact ? drawer === 'right' : rightOpen);
+  const drawerVisible = (floatingLeft && showLeft) || (compact && showRight);
+  useEffect(() => {
+    if (!drawerVisible) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) setDrawer(null);
+    };
+    window.addEventListener('keydown', dismiss);
+    return () => window.removeEventListener('keydown', dismiss);
+  }, [drawerVisible]);
   function toggleSidebar(side: 'left' | 'right') {
-    if (compact) setDrawer(current => current === side ? null : side);
+    if (compact || (side === 'left' && floatingLeft)) setDrawer(current => current === side ? null : side);
     else if (side === 'left') setLeftOpen(!leftOpen);
     else setRightOpen(!rightOpen);
   }
@@ -111,19 +122,23 @@ function WorkspaceShell() {
   return (
     <div className="app">
       <TitleBar leftOpen={showLeft} rightOpen={showRight} rightAvailable={noteTools} onToggleSidebar={toggleSidebar} />
-      <div className={clsx('app-body', compact && 'is-compact')}>
-        <Ribbon />
-        {compact && (showLeft || showRight) ? <button type="button" className="sidebar-backdrop" aria-label="Dismiss sidebar" onClick={() => setDrawer(null)} /> : null}
+      <div className={clsx('app-body', compact && 'is-compact', floatingLeft && 'has-floating-sidebar')}>
+        <Ribbon filesOpen={showLeft} onFiles={() => {
+          const alreadyBrowsing = showLeft && useStore.getState().workspace.activeLeftView === 'files';
+          useStore.getState().setActiveLeftView('files');
+          if (floatingLeft) setDrawer(alreadyBrowsing ? null : 'left');
+        }} />
+        {drawerVisible && <button type="button" className="sidebar-backdrop" aria-label="Dismiss sidebar" onClick={() => setDrawer(null)} />}
         {showLeft ? (
           <Sidebar side="left" onClose={() => toggleSidebar('left')} />
-        ) : !compact && (
+        ) : !floatingLeft && (
           <div className="sidebar-collapsed">
             <IconButton label="Show left sidebar" onClick={() => setLeftOpen(true)}>
               <PanelLeft size={18} />
             </IconButton>
           </div>
         )}
-        {!compact && leftOpen && (
+        {!floatingLeft && leftOpen && (
           <Resizer side="left" width={leftWidth} onChange={setLeftWidth} label="Resize left sidebar" />
         )}
         <main className="app-main">

@@ -7,6 +7,7 @@ import {
   Copy,
   Highlighter,
   Italic,
+  Layers3,
   Link,
   List,
   ListChecks,
@@ -17,6 +18,7 @@ import {
   Scissors,
   Strikethrough,
   Table,
+  Trash2,
 } from 'lucide-react';
 import {
   autocompletion,
@@ -574,6 +576,19 @@ export function NoteEditor({
           shortcut: 'Ctrl+S',
           separatorBefore: true,
           onSelect: () => void useStore.getState().saveNote(path),
+        },
+        {
+          label: 'Use note in Context Studio',
+          icon: <Layers3 size={14} />,
+          shortcut: 'Ctrl+Shift+L',
+          onSelect: () => useStore.getState().focusContextNote(path),
+        },
+        {
+          label: vault.trashOption === 'permanent' ? 'Delete permanently…' : 'Move to trash…',
+          icon: <Trash2 size={14} />,
+          danger: true,
+          separatorBefore: true,
+          onSelect: () => useStore.getState().requestDelete(path, 'file'),
         },
       ]
     : [];

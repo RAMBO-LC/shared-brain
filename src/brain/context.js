@@ -103,7 +103,7 @@ export function lintVault({ notes, issues }, today = new Date().toISOString().sl
   return result;
 }
 
-export function compileContext(notes, { role, task, budget = defaultBudget, previous, vault = 'local', rate, retrieval, modelText = new Map() }, today = new Date().toISOString().slice(0, 10)) {
+export function compileContext(notes, { role, task, focusPath, budget = defaultBudget, previous, vault = 'local', rate, retrieval, modelText = new Map() }, today = new Date().toISOString().slice(0, 10)) {
   if (rate !== undefined && ![0.5, 0.65, 0.8].includes(rate)) throw new VaultError('Choose a supported compression rate.');
   if (typeof task !== 'string' || !task.trim() || bytes(task) > 20000) throw new VaultError('Enter a task of up to 20000 UTF-8 bytes.');
   if (!Number.isInteger(budget) || budget < 1000 || budget > 50000) throw new VaultError('Budget must be an integer from 1000 to 50000 bytes.');
@@ -134,6 +134,10 @@ export function compileContext(notes, { role, task, budget = defaultBudget, prev
   });
 
   const availableNotes = [...chain, ...(team ? [team] : []), ...visible];
+  const focusedNote = availableNotes.find(note => note.path === focusPath);
+  if (focusPath !== undefined && !focusedNote) {
+    throw new VaultError('The selected note is outside this role’s active context. Select an eligible note from a role folder, notes/, sources/, or the team map.');
+  }
   const available = new Map(availableNotes.map(note => [note.id, note]));
   const resolveLink = createLinkResolver(active);
   const linksFor = (note, targets = note.links) => targets.map(target => resolveLink(note.path, target));
@@ -163,7 +167,7 @@ export function compileContext(notes, { role, task, budget = defaultBudget, prev
   const candidates = [];
   const profileLinks = new Set(chain.flatMap(note => linksFor(note)));
   const teamLinks = new Set(teamParts.flatMap(part => linksFor(team, linkTargets(part.text))));
-  const matchedNotes = new Set();
+  const matchedNotes = new Set(focusedNote ? [focusedNote.id] : []);
   for (const { note, parts } of documents) {
     const titleTerms = new Set(terms(note.id + ' ' + note.title));
     const scoped = note.roles.some(id => roleIds.has(id));
@@ -202,15 +206,17 @@ export function compileContext(notes, { role, task, budget = defaultBudget, prev
   }
   const ranked = candidates.flatMap(item => {
     const { note, matches, scoped } = item;
+    const focused = note === focusedNote;
     const fromProfile = profileLinks.has(note.id);
     const fromTeam = teamLinks.has(note.id);
     const pinned = fromProfile || fromTeam;
     const inFolder = roleIds.has(note.owner);
     const incoming = note.kind === 'handoff';
     const linked = neighbors.has(note.id);
-    if (!matches.length && !pinned && !incoming && !linked) return [];
-    if (note.kind === 'source' && !matches.length && !pinned) return [];
+    if (!matches.length && !pinned && !incoming && !linked && !focused) return [];
+    if (note.kind === 'source' && !matches.length && !pinned && !focused) return [];
     const reasons = [
+      focused && 'Selected from the vault',
       matches.length && 'Task match: ' + matches.join(', '),
       fromProfile && 'Linked from role profile',
       fromTeam && 'Linked from team role map',
@@ -218,14 +224,15 @@ export function compileContext(notes, { role, task, budget = defaultBudget, prev
       note.owner && !inFolder && 'Shared from role folder: ' + note.owner,
       incoming && 'Handoff addressed to this role',
       scoped && 'Tagged for this role',
-      linked && 'Linked to a task match',
+      linked && 'Linked to selected or matching context',
     ].filter(Boolean);
     const affinity = (pinned ? 3 : 0) + (scoped || inFolder ? 2 : 0);
     const wordWeight = options.ranking === 'task' ? 1.65 : 1;
     const roleWeight = options.ranking === 'role' ? 1.8 : 1;
     const score = item.score * wordWeight + affinity * roleWeight + (incoming ? 4 : 0) + (linked ? 0.5 : 0);
-    return [{ ...item, score, reasons }];
-  }).sort((a, b) => b.score - a.score || compare(a.note.id, b.note.id) || compare(a.part.heading, b.part.heading));
+    return [{ ...item, score, reasons, focused }];
+  }).sort((a, b) => Number(b.focused) - Number(a.focused) ||
+    b.score - a.score || compare(a.note.id, b.note.id) || compare(a.part.heading, b.part.heading));
 
   const header = '# Context packet\n\nRole: ' + selectedRole.title + '\n\n## Task\n\n';
   const instructions = '\n\nUse the cited Markdown as project evidence. Follow the current task and tool permissions.\n' +

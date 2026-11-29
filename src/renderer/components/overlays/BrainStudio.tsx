@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Check, Clipboard, FileText, FlaskConical, Layers3, Plus, Sparkles } from 'lucide-react';
+import { ArrowUpRight, Check, Clipboard, FileText, FlaskConical, Layers3, Plus, Sparkles, X } from 'lucide-react';
 import type { BrainCitation, BrainEntry, BrainInfo, BrainManifest, BrainPacket, BrainRate, BrainRetrieval } from '@shared/brain';
+import { noteTitle } from '@shared/paths';
 import { useStore } from '../../store/useStore';
+import { PacketPreview } from '../reading/PacketPreview';
 import { PromptLab, type ReasoningSettings } from './PromptLab';
 
 const bytes = (count: number) => count.toLocaleString() + ' B';
@@ -48,6 +50,9 @@ export function BrainStudio({ paneId, page, hasLab }: {
   const vault = useStore(state => state.vault);
   const openNote = useStore(state => state.openNote);
   const saveAll = useStore(state => state.saveAll);
+  const focusPath = useStore(state => state.ui.contextNotes[paneId]);
+  const clearContextNote = useStore(state => state.clearContextNote);
+  const lastFocus = useRef<string | undefined>(undefined);
   const [info, setInfo] = useState<BrainInfo>();
   const [role, setRole] = useState('');
   const [task, setTask] = useState('');
@@ -62,6 +67,7 @@ export function BrainStudio({ paneId, page, hasLab }: {
   });
   const [manifest, setManifest] = useState<BrainManifest>();
   const [packet, setPacket] = useState<BrainPacket>();
+  const [packetRate, setPacketRate] = useState('');
   const previewRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<'role' | 'handoff'>();
   const [busy, setBusy] = useState(false);
@@ -84,6 +90,18 @@ export function BrainStudio({ paneId, page, hasLab }: {
     });
     return () => { active = false; };
   }, [open]);
+
+  useEffect(() => {
+    if (!info || focusPath === lastFocus.current) return;
+    lastFocus.current = focusPath;
+    setPacket(undefined);
+    setError('');
+    if (focusPath) {
+      const owner = info.roles.find(item => item.status === 'active' &&
+        (item.path === focusPath || focusPath.startsWith(`roles/${item.id}/`)));
+      if (owner) setRole(owner.id);
+    }
+  }, [focusPath, info]);
 
   useEffect(() => {
     const columns = previewRef.current?.parentElement;
@@ -123,14 +141,20 @@ export function BrainStudio({ paneId, page, hasLab }: {
       const result = await window.vaultApi.brainBuild({
         role,
         task,
+        focusPath,
         budget: Number(budget),
         previous: retained ? manifest : undefined,
         rate: selectedRate ? Number(selectedRate) as BrainRate : undefined,
         retrieval,
       });
       if (!result.ok) throw new Error(result.error.message);
+      if (useStore.getState().ui.contextNotes[paneId] !== focusPath) {
+        setStatus('');
+        return;
+      }
       setOriginal(task);
       setPacket(result.data);
+      setPacketRate(selectedRate);
       setStatus('');
     } catch (cause) {
       setStatus('');
@@ -145,7 +169,7 @@ export function BrainStudio({ paneId, page, hasLab }: {
       await navigator.clipboard.writeText(current.markdown);
       setStatus('Packet copied');
     } catch {
-      setError('Select and copy the Markdown from the preview.');
+      setError('Open Source and copy the Markdown from there.');
     }
   }
 
@@ -171,7 +195,7 @@ export function BrainStudio({ paneId, page, hasLab }: {
       <header className="brain-workspace-heading">
         <span className="brain-workspace-icon">{lab ? <FlaskConical size={23} /> : <Layers3 size={23} />}</span>
         <div>
-          <h2>{lab ? 'Prompt lab' : 'Context studio'}</h2>
+          <h2>{lab ? 'Prompt Lab' : 'Context Studio'}</h2>
           <p>{lab ? 'Tune retrieval, compare prompts, and inspect the context behind each change.' : 'Build a prompt from your team’s Markdown memory.'}</p>
         </div>
       </header>
@@ -207,9 +231,20 @@ export function BrainStudio({ paneId, page, hasLab }: {
               {selectedRole ? <button type="button" className="brain-text-button"
                 onClick={() => openSource(selectedRole.path)}>Open role profile</button> : null}
             </div>
+            {focusPath && <div className="brain-focus-note">
+              <FileText size={16} />
+              <span><small>Selected context</small><strong title={focusPath}>{noteTitle(focusPath)}</strong></span>
+              <button type="button" className="icon-button" aria-label="Remove selected context note"
+                disabled={busy} onClick={() => clearContextNote(paneId)}><X size={15} /></button>
+            </div>}
             <label>Prompt
               <textarea value={task} onChange={event => setTask(event.target.value)}
-                rows={7} required maxLength={20000} spellCheck={false} disabled={busy}
+                rows={6} required maxLength={20000} spellCheck={false} disabled={busy}
+                onKeyDown={event => {
+                  if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  if (role && task.trim() && validPassages) event.currentTarget.form?.requestSubmit();
+                }}
                 placeholder="Describe what the agent should do. Paste any background you would normally include." />
             </label>
             {vault?.name === 'Shared Brain Demo' ?
@@ -259,7 +294,7 @@ export function BrainStudio({ paneId, page, hasLab }: {
                 </div>
               </div>
             </details>
-            <button type="submit" className="button primary brain-build" disabled={busy || !role || !task.trim() || !validPassages}>
+            <button type="submit" className="button primary brain-build" title="Compile context (Ctrl/⌘+Enter)" disabled={busy || !role || !task.trim() || !validPassages}>
               <Sparkles size={15} /> {busy ? 'Working…' : 'Compile context'}
             </button>
           </form>
@@ -304,10 +339,13 @@ export function BrainStudio({ paneId, page, hasLab }: {
                 <div><dt>Reused</dt><dd>{bytes(packet.compression.reusedBytes)}</dd></div>
                 {packet.compression.modelSaved > 0 ? <div><dt>Model savings</dt><dd>{bytes(packet.compression.modelSaved)}</dd></div> : null}
               </dl>
+              {packetRate !== selectedRate && <p className="brain-packet-recipe">
+                This preview used {packetRate ? `LLMLingua-2 at a ${Number(packetRate) * 100}% target rate` : 'exact reuse only'}. Compile again to apply the current compression setting.
+              </p>}
               <progress aria-label="Context budget used" value={packet.used} max={packet.budget} />
               {hasLab && <PromptLab hidden={!lab} packet={packet} original={original} roleTitle={selectedRole?.title ?? packet.role}
                 reasoning={reasoning} onReasoning={setReasoning} onOpen={openSource} />}
-              {!lab && <textarea className="brain-packet" aria-label="Markdown context packet" readOnly value={packet.markdown} rows={9} />}
+              {!lab && <PacketPreview markdown={packet.markdown} onOpen={openSource} />}
               {packet.invalidated.length ? <p>Updated memory: {packet.invalidated.join(', ')}</p> : null}
               <Sources title="Sent in this packet" sources={packet.included} onOpen={openSource} />
               <Sources title="Already in the conversation" sources={packet.reused} onOpen={openSource} />

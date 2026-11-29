@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { VaultInfo } from '@shared/types';
 import { useStore } from '../../store/useStore';
+import { OVERVIEW_TAB } from '../../store/types';
 import { IconButton } from '../ui/IconButton';
 
 function formatWhen(timestamp: number): string {
@@ -99,7 +100,7 @@ export function VaultPicker() {
       if (!result.ok) throw new Error(result.error.message);
       await openVaultByPath(result.data);
       if (useStore.getState().vault?.path === result.data) {
-        await useStore.getState().openNote('notes/invite-contract.md');
+        useStore.getState().openToolTab(OVERVIEW_TAB);
       }
     } catch (error) {
       setDemoError(error instanceof Error ? error.message : String(error));
