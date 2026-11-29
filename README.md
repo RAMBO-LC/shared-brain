@@ -20,21 +20,42 @@ For your own project, open a vault folder and add roles from Context studio. Use
 
 ## Vault format
 
-The editor can open Markdown throughout the vault. Put context-managed Markdown directly in `roles/`, `notes/`, or `sources/`, with unique lowercase kebab-case filenames. The compiler accepts YAML frontmatter and resolves simple links such as `[[invite-contract]]` and `[[notes/invite-contract#Expiry and retry]]`. File IDs are the filename without `.md`.
+Each role owns a folder. Its namesake Markdown file is the role profile, and other Markdown files in the folder hold responsibilities, project context, sources, and notes. The root `role.md` is the team map.
+
+```text
+role.md
+roles/
+  reviewer/
+    reviewer.md
+    responsibilities.md
+    project-context.md
+    shared-knowledge.md
+notes/
+  invite-contract.md
+sources/
+  invite-ticket.md
+```
+
+Use kebab-case role IDs in folder and profile names. Existing flat profiles such as `roles/reviewer.md` still work. To adopt a folder, move the profile to `roles/reviewer/reviewer.md`. The folder profile takes precedence if both paths exist, and lint reports the duplicate.
+
+In `role.md`, ordinary sections apply to the whole team. Add a heading such as `## Role: reviewer` or `## Role: reviewer, qa` to scope that section and its subheadings. The selected role and its inherited roles receive the matching guidance. Links from those sections can bring in related context.
+
+Role-folder notes are eligible for their owner and roles that inherit from the owner. Set `share: team` to make a note eligible for other roles when relevant or list recipients in `roles`. Context sharing controls prompt retrieval. Anyone with access to the vault can open the Markdown files.
 
 | Field | Purpose |
 | --- | --- |
-| `kind` | `role` in `roles/`, `source` in `sources/`, or `note`, `decision`, and `handoff` in `notes/`. Unmarked files in `notes/` default to `note`. |
+| `kind` | The root map defaults to `team`; namesake profiles default to `role`; other role-folder files default to `note`. Use `decision`, `handoff`, or `source` for specialized files. Shared decisions and notes live directly in `notes/`, and shared evidence lives in `sources/`. |
 | `title` | Display title. Falls back to the first H1 or the file ID. |
-| `inherits` | Ordered parent role IDs for a role. Nested roles can reuse shared team instructions. |
-| `roles` | Role IDs that raise a note’s ranking when relevant. |
-| `from`, `to` | Distinct sender and recipient role IDs for a handoff. Only the recipient gets it in compiled context. |
+| `inherits` | Ordered parent role IDs used by a role profile. |
+| `roles` | Role IDs used for recipient selection in role folders and ranking in the shared vault. |
+| `share` | Set to `team` to make relevant role-folder notes available to all roles. |
+| `from`, `to` | Handoff sender and recipient. Only the recipient gets the handoff in compiled context. |
 | `status` | `active` (default), `draft`, or `superseded`. |
 | `expires` | Last active date in `YYYY-MM-DD` (UTC). |
 | `supersedes` | IDs of older notes that this note replaces, including earlier notes in their replacement chain. |
 | `compress` | Set to `true` on a regular note to allow optional lossy prose compression. |
 
-Use short headings for individual decisions or procedures. Keep original tickets and other evidence in `sources/` and link to them from a synthesis note. A role controls how the compiler selects context. Everyone with filesystem access to the vault can read its files.
+Use short headings and links such as `[[invite-contract]]`, `[[roles/reviewer/project-context]]`, or `[[./responsibilities]]` inside the role folder. The compiler indexes regular Markdown files in role subfolders. The role ID is the profile name; supporting note IDs are their vault paths without `.md`. The graph shows team-map, role-folder, inheritance, and handoff connections. Drag nodes to rearrange them, drag the canvas to pan, and scroll to zoom.
 
 ## Use it from an agent
 
@@ -52,7 +73,7 @@ Use `--prompt -` to read a multiline prompt from standard input. Add `--json` fo
 npm run --silent brain -- lint --vault ./examples/vault
 ```
 
-Lint reports unresolved links, absent roles, expired notes, duplicate IDs, and cycles. On each compile, active role profiles go first, followed by the task’s strongest lexical matches, role-linked passages, and relevant neighbors. Outdated passages are excluded. If previously sent memories change or become unavailable, the packet asks the agent to disregard them.
+Lint reports unresolved links, absent roles, expired notes, duplicate IDs, and cycles. On each compile, active role profiles and applicable team-map sections go first, followed by the task’s strongest lexical matches, role-linked passages, and relevant neighbors. Outdated passages are excluded. If previously sent memories change or become unavailable, the packet asks the agent to disregard them.
 
 ## Compression
 
@@ -70,9 +91,11 @@ SHARED_BRAIN_PYTHON="$PWD/.venv/bin/python" npm run dev
 
 On Windows set `SHARED_BRAIN_PYTHON` to the absolute path of `.venv\Scripts\python.exe` before launching. For the CLI, pass `--rate 0.5`, `0.65`, or `0.8` under the same environment. The displayed target is a model retention setting. Byte counts are exact; model token counts and billing depend on the destination provider, tokenizer, and conversation caching. Exact reuse reduces the newly sent message, while old turns can still count toward context and billing.
 
-### Demo measurement
+### Prompt lab
 
-Using the demo Reviewer task and the `o200k_base` tokenizer, the first packet measured 483 tokens. With LLMLingua-2 enabled at a 50% prose retention target, it measured 453 tokens. Repeating the task after confirming the first packet was in the same conversation sent 9 new tokens. These measurements cover the emitted text for one demo task. They do not measure answer quality or a provider’s billed usage.
+Open **Prompt lab** from the flask icon in the ribbon. Select a role, compile the prompt, and switch between **Original prompt** and **Prepared packet**. The context sharing map links to notes and shows which sources were sent or reused. Choose **Explain with local model** for a short explanation from [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct) using the measured changes and source labels.
+
+Both models use the Python environment above. Each downloads its weights on first use. The packet preview, source map, and measured changes also work in exact-reuse mode with Python disabled.
 
 ## Development
 

@@ -61,6 +61,10 @@ vi.mock('electron', () => {
 
   return {
     BrowserWindow,
+    screen: {
+      getPrimaryDisplay: () => ({ workArea: { x: 0, y: 24, width: 1440, height: 876 } }),
+      getDisplayMatching: () => ({ workArea: { x: 0, y: 24, width: 1440, height: 876 } }),
+    },
     shell: {
       openExternal: async (url: string) => {
         electronMock.openCalls.push(url);
@@ -148,6 +152,14 @@ describe('window factory', () => {
     });
     expect(electronMock.showCalls).toBe(1);
     expect(electronMock.maximizeCalls).toBe(0);
+  });
+
+  it('brings an oversized saved window back onto the current display', () => {
+    const win = createMainWindow({
+      preloadPath: '/preload.js',
+      bounds: { x: 5500, y: -600, width: 2200, height: 1200, maximized: false },
+    }) as unknown as MockWindow;
+    expect(win.options).toMatchObject({ x: 0, y: 24, width: 1440, height: 876 });
   });
 
   it('maximises when requested', () => {

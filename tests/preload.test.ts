@@ -46,6 +46,7 @@ describe('preload bridge', () => {
         'brainAdd',
         'brainBuild',
         'brainExample',
+        'brainExplain',
         'brainInfo',
         'openVault',
         'listVaults',

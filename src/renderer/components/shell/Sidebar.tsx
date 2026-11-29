@@ -11,21 +11,18 @@ import { PropertiesPanel } from '../panels/PropertiesPanel';
 
 interface SidebarProps {
   side: 'left' | 'right';
+  onClose: () => void;
 }
 
 type LeftView = 'files' | 'search';
 type RightView = 'outline' | 'backlinks' | 'properties';
 
-export function Sidebar({ side }: SidebarProps) {
-  const leftOpen = useStore((state) => state.workspace.leftOpen);
-  const rightOpen = useStore((state) => state.workspace.rightOpen);
+export function Sidebar({ side, onClose }: SidebarProps) {
   const leftWidth = useStore((state) => state.workspace.leftWidth);
   const rightWidth = useStore((state) => state.workspace.rightWidth);
   const activeLeftView = useStore((state) => state.workspace.activeLeftView);
   const activeRightView = useStore((state) => state.workspace.activeRightView);
   const activePath = useStore((state) => activePathOf(state));
-  const setLeftOpen = useStore((state) => state.setLeftOpen);
-  const setRightOpen = useStore((state) => state.setRightOpen);
   const setActiveLeftView = useStore((state) => state.setActiveLeftView);
   const setActiveRightView = useStore((state) => state.setActiveRightView);
 
@@ -33,7 +30,7 @@ export function Sidebar({ side }: SidebarProps) {
     return (
       <aside
         className="sidebar sidebar-left"
-        style={{ width: leftWidth, display: leftOpen ? undefined : 'none' }}
+        style={{ width: leftWidth }}
         aria-label="Vault sidebar"
       >
         <div className="sidebar-header">
@@ -47,7 +44,7 @@ export function Sidebar({ side }: SidebarProps) {
               { value: 'search', label: <Search size={14} />, title: 'Search the vault (Ctrl+Shift+F)' },
             ]}
           />
-          <IconButton label="Hide left sidebar" onClick={() => setLeftOpen(false)}>
+          <IconButton label="Hide left sidebar" onClick={onClose}>
             <PanelLeftClose size={15} />
           </IconButton>
         </div>
@@ -72,7 +69,7 @@ export function Sidebar({ side }: SidebarProps) {
   return (
     <aside
       className="sidebar sidebar-right"
-      style={{ width: rightWidth, display: rightOpen ? undefined : 'none' }}
+      style={{ width: rightWidth }}
       aria-label="Note sidebar"
     >
       <div className="sidebar-header">
@@ -89,7 +86,7 @@ export function Sidebar({ side }: SidebarProps) {
             { value: 'properties', label: 'Props', title: 'Frontmatter properties' },
           ]}
         />
-        <IconButton label="Hide right sidebar" onClick={() => setRightOpen(false)}>
+        <IconButton label="Hide right sidebar" onClick={onClose}>
           <PanelRightClose size={15} />
         </IconButton>
       </div>

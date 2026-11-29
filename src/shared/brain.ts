@@ -14,7 +14,7 @@ export interface BrainRequest {
 }
 export interface BrainIssue { id: string; message: string }
 export interface BrainRole { id: string; title: string; path: string; status: string }
-export interface BrainInfo { roles: BrainRole[]; issues: BrainIssue[] }
+export interface BrainInfo { roles: BrainRole[]; teamPath: string | null; issues: BrainIssue[] }
 export interface BrainCitation {
   id: string;
   path: string;
@@ -37,5 +37,16 @@ export interface BrainPacket {
   manifest: BrainManifest;
 }
 export type BrainEntry =
+  | { kind: 'team' }
   | { kind: 'role'; title: string; parent: string }
   | { kind: 'handoff'; title: string; from: string; to: string; summary: string };
+
+export interface BrainExplanationInput {
+  included: number;
+  reused: number;
+  trimmedBytes: number;
+  modelSaved: number;
+  packetBytes: number;
+  sources: string[];
+}
+export interface BrainExplanation { model: string; summary: string }

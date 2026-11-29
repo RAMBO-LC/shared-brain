@@ -141,6 +141,7 @@ async function bootstrap(): Promise<void> {
     resourcesDirectory: app.isPackaged ? process.resourcesPath : path.join(__dirname, '../..'),
     getAppSettings: () => appSettings,
     setAppSettings: (next) => {
+      if (appSettings.zoom !== next.zoom) mainWindow?.webContents.setZoomFactor(next.zoom);
       appSettings = next;
     },
     onVaultOpened: (info: VaultInfo) => {
@@ -155,6 +156,9 @@ async function bootstrap(): Promise<void> {
     void disposer.dispose();
   });
 
+  mainWindow.webContents.once('did-finish-load', () => {
+    mainWindow?.webContents.setZoomFactor(appSettings.zoom);
+  });
   const devUrl = process.env['ELECTRON_RENDERER_URL'];
   if (devUrl) {
     await mainWindow.loadURL(devUrl);

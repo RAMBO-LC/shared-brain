@@ -13,14 +13,12 @@ import {
 import { useStore } from '../../store/useStore';
 import { IconButton } from '../ui/IconButton';
 
-export function TitleBar() {
-  const leftOpen = useStore((state) => state.workspace.leftOpen);
-  const rightOpen = useStore((state) => state.workspace.rightOpen);
+export function TitleBar({ leftOpen, rightOpen, onToggleSidebar }: {
+  leftOpen: boolean; rightOpen: boolean; onToggleSidebar: (side: 'left' | 'right') => void;
+}) {
   const activePaneId = useStore((state) => state.workspace.activePaneId);
   const history = useStore((state) => state.histories[activePaneId]);
   const theme = useStore((state) => state.settings.appearance.theme);
-  const setLeftOpen = useStore((state) => state.setLeftOpen);
-  const setRightOpen = useStore((state) => state.setRightOpen);
   const showPicker = useStore((state) => state.showPicker);
   const focusSearch = useStore((state) => state.focusSearch);
   const createNote = useStore((state) => state.createNote);
@@ -32,7 +30,7 @@ export function TitleBar() {
 
   const canBack = !!history && history.index > 0;
   const canForward = !!history && history.index >= 0 && history.index < history.stack.length - 1;
-  const dark = theme === 'dark';
+  const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
 
   return (
     <header className="title-bar">
@@ -75,14 +73,14 @@ export function TitleBar() {
         <IconButton
           label="Toggle left sidebar"
           active={leftOpen}
-          onClick={() => setLeftOpen(!leftOpen)}
+          onClick={() => onToggleSidebar('left')}
         >
           <PanelLeft size={16} />
         </IconButton>
         <IconButton
           label="Toggle right sidebar"
           active={rightOpen}
-          onClick={() => setRightOpen(!rightOpen)}
+          onClick={() => onToggleSidebar('right')}
         >
           <PanelRight size={16} />
         </IconButton>

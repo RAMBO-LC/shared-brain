@@ -1,5 +1,5 @@
-import { addEntry, buildPacket, inspectBrain, seedExample } from '../brain/engine.js';
-import type { BrainEntry, BrainRequest } from '../shared/brain';
+import { addEntry, buildPacket, explainPacket, inspectBrain, seedExample } from '../brain/engine.js';
+import type { BrainEntry, BrainExplanationInput, BrainRequest } from '../shared/brain';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron';
@@ -288,6 +288,10 @@ export function registerIpc(context: IpcContext): { dispose: () => Promise<void>
     const packet = { role, task, budget: request.budget, previous: request.previous, rate: request.rate } as BrainRequest;
     return buildPacket(requireVault().root, packet, path.join(resources, 'scripts', 'compress_prose.py'));
   });
+  handle(IPC.brainExplain, async (input) => explainPacket(
+    requireObject(input, 'packet') as unknown as BrainExplanationInput,
+    path.join(resources, 'scripts', 'explain_packet.py'),
+  ));
   handle(IPC.brainAdd, async (input) => {
     const service = requireVault();
     const request = requireObject(input, 'entry');
@@ -295,7 +299,7 @@ export function registerIpc(context: IpcContext): { dispose: () => Promise<void>
     return { path: entry.path, ...await service.syncFromDisk() };
   });
   handle(IPC.brainExample, async () => seedExample(
-    path.join(context.userDataDirectory, 'Shared Brain Demo'),
+    path.join(context.userDataDirectory, 'examples', 'Shared Brain Demo'),
     path.join(resources, 'examples', 'vault'),
   ));
 

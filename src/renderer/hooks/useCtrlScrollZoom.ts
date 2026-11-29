@@ -9,7 +9,7 @@ export function useCtrlScrollZoom(): void {
   useEffect(() => {
     if (ctrlScrollZoom === false) return;
     const handler = (event: WheelEvent) => {
-      if (!event.ctrlKey && !event.metaKey) return;
+      if (event.defaultPrevented || (!event.ctrlKey && !event.metaKey)) return;
       event.preventDefault();
       const delta = event.deltaY > 0 ? -0.1 : 0.1;
       const next = Math.min(2, Math.max(0.5, zoom + delta));

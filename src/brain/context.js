@@ -1,4 +1,4 @@
-import { VaultError } from './vault.js';
+import { createLinkResolver, linkTargets, teamPath, VaultError } from './vault.js';
 import { compressPrompt, hashText, promptParts, readManifest, sizeOf as bytes } from './prompt.js';
 
 export const defaultBudget = 6000;
@@ -6,16 +6,16 @@ const stop = new Set('a an and are as at be by for from how i in is it of on or 
 const terms = text => (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter(word => !stop.has(word));
 const compare = (a, b) => a.localeCompare(b, 'en');
 
-function sections(body) {
+function sections(body, keepHeadings = false) {
   const result = [];
-  let current = { heading: '', lines: [] };
+  let current = { heading: '', level: 0, lines: [] };
   let fence = '';
   for (const line of body.split(/\r?\n/)) {
     const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
-    const heading = fence ? null : line.match(/^#{1,6}\s+(.+)$/);
+    const heading = fence ? null : line.match(/^(#{1,6})[ \t]+(.+)$/);
     if (heading) {
       result.push(current);
-      current = { heading: heading[1], lines: [line] };
+      current = { heading: heading[2], level: heading[1].length, lines: [line] };
     } else {
       current.lines.push(line);
     }
@@ -23,8 +23,23 @@ function sections(body) {
     else if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && !marker[2].trim()) fence = '';
   }
   result.push(current);
-  return result.filter(part => part.lines.join('\n').trim() && (!part.heading || part.lines.slice(1).join('\n').trim()))
-    .map(part => ({ heading: part.heading, text: part.lines.join('\n').trim() }));
+  return result.filter(part => part.lines.join('\n').trim())
+    .map(part => ({
+      heading: part.heading,
+      level: part.level,
+      text: part.lines.join('\n').trim(),
+      hasBody: Boolean(part.lines.slice(part.heading ? 1 : 0).join('\n').replace(/<!--[\s\S]*?-->/g, '').trim()),
+    })).filter(part => keepHeadings || part.hasBody);
+}
+
+export function teamSections(body) {
+  let audience = null;
+  return sections(body, true).map(part => {
+    if (audience && part.level <= audience.level) audience = null;
+    const heading = part.level === 2 ? part.heading.match(/^role:\s*(.*?)\s*$/i) : null;
+    if (heading) audience = { level: part.level, ids: heading[1].split(',').map(id => id.trim()) };
+    return { ...part, roles: audience?.ids ?? [] };
+  });
 }
 
 function currentNotes(notes, today) {
@@ -55,12 +70,17 @@ export function roleChain(role, index) {
 export function lintVault({ notes, issues }, today = new Date().toISOString().slice(0, 10)) {
   const result = [...issues];
   const index = new Map(notes.map(note => [note.id, note]));
+  const resolveLink = createLinkResolver(notes);
   for (const note of notes) {
     const report = message => result.push({ id: note.id, message });
-    for (const id of new Set([...note.links, ...note.supersedes])) {
+    for (const target of note.links) {
+      if (!resolveLink(note.path, target)) report('Missing or ambiguous note ' + target);
+    }
+    for (const id of note.supersedes) {
       if (!index.has(id)) report('Missing note ' + id);
     }
-    for (const id of new Set([...note.roles, ...note.inherits, note.from, note.to].filter(Boolean))) {
+    const mappedRoles = note.kind === 'team' ? teamSections(note.body).flatMap(part => part.roles) : [];
+    for (const id of new Set([...note.roles, ...note.inherits, ...mappedRoles, note.owner, note.from, note.to].filter(Boolean))) {
       if (index.get(id)?.kind !== 'role') report('Missing role ' + id);
     }
     for (const id of note.inherits) {
@@ -93,15 +113,33 @@ export function compileContext(notes, { role, task, budget = defaultBudget, prev
   if (selectedRole?.kind !== 'role') throw new VaultError('Choose an active role.');
   const chain = roleChain(selectedRole, index);
   const roleIds = new Set(chain.map(note => note.id));
-  const visible = active.filter(note => note.kind === 'handoff' ? note.to === role : note.kind !== 'role');
-  const available = new Map([...chain, ...visible].map(note => [note.id, note]));
+  const team = index.get(teamPath);
+  const teamParts = team ? teamSections(team.body).filter(part => part.hasBody &&
+    (!part.roles.length || part.roles.some(id => roleIds.has(id)))) : [];
+  const visible = active.filter(note => {
+    if (note.kind === 'role' || note.kind === 'team') return false;
+    if (note.kind === 'handoff') return note.to === role;
+    return !note.owner || index.get(note.owner)?.kind === 'role' &&
+      (roleIds.has(note.owner) || note.share === 'team' || note.roles.some(id => roleIds.has(id)));
+  });
+
+  const availableNotes = [...chain, ...(team ? [team] : []), ...visible];
+  const available = new Map(availableNotes.map(note => [note.id, note]));
+  const resolveLink = createLinkResolver(active);
+  const linksFor = (note, targets = note.links) => targets.map(target => resolveLink(note.path, target));
+  const partsFor = note => note.kind === 'team' ? teamParts : sections(note.body);
   const prior = readManifest(previous, role, vault);
-  const invalidated = [...new Set(prior.filter(item => available.get(item.id)?.revision !== item.revision).map(item => item.id))].sort(compare);
-  const retained = new Map(prior.filter(item => available.get(item.id)?.revision === item.revision)
-    .map(item => [variant(item.digest, item.rate), item]));
+  const retained = new Map();
+  const invalidatedItems = new Set();
+  for (const item of prior) {
+    const note = available.get(item.id);
+    if (!note || memoryRevision(note) !== item.revision) invalidatedItems.add(item.id);
+    else retained.set(variant(item.digest, item.rate), item);
+  }
+  const invalidated = [...invalidatedItems].sort(compare);
   const retainedEvidence = [...retained.values()].filter(item => item.rate === undefined).flatMap(item => {
     const note = available.get(item.id);
-    return sections(note.body).filter(part => passageDigest(note, part) === item.digest)
+    return partsFor(note).filter(part => passageDigest(note, part) === item.digest)
       .map(part => ({ path: note.path, text: part.text }));
   });
   const query = [...new Set(terms(compressPrompt(task, retainedEvidence).text))].slice(0, 200);
@@ -113,7 +151,8 @@ export function compileContext(notes, { role, task, budget = defaultBudget, prev
   const weights = new Map(query.map(word => [word, 1 + Math.log((documents.length + 1) /
     (1 + documents.filter(doc => doc.vocabulary.has(word)).length))]));
   const candidates = [];
-  const roots = new Set(chain.flatMap(note => note.links));
+  const profileLinks = new Set(chain.flatMap(note => linksFor(note)));
+  const teamLinks = new Set(teamParts.flatMap(part => linksFor(team, linkTargets(part.text))));
   const matchedNotes = new Set();
   for (const { note, parts } of documents) {
     const titleTerms = new Set(terms(note.id + ' ' + note.title));
@@ -127,22 +166,28 @@ export function compileContext(notes, { role, task, budget = defaultBudget, prev
       candidates.push({ note, part, matches, score, scoped });
     }
   }
-  const neighbors = new Set(active.filter(note => matchedNotes.has(note.id)).flatMap(note => note.links));
+  const neighbors = new Set(visible.filter(note => matchedNotes.has(note.id)).flatMap(note => linksFor(note)));
   const ranked = candidates.flatMap(item => {
     const { note, matches, scoped } = item;
-    const pinned = roots.has(note.id);
+    const fromProfile = profileLinks.has(note.id);
+    const fromTeam = teamLinks.has(note.id);
+    const pinned = fromProfile || fromTeam;
+    const inFolder = roleIds.has(note.owner);
     const incoming = note.kind === 'handoff';
-    const linked = neighbors.has(note.id) || note.links.some(id => matchedNotes.has(id));
+    const linked = neighbors.has(note.id) || linksFor(note).some(id => matchedNotes.has(id));
     if (!matches.length && !pinned && !incoming && !linked) return [];
     if (note.kind === 'source' && !matches.length && !pinned) return [];
     const reasons = [
       matches.length && 'Task match: ' + matches.join(', '),
-      pinned && 'Linked from role profile',
+      fromProfile && 'Linked from role profile',
+      fromTeam && 'Linked from team role map',
+      inFolder && 'Role folder: ' + note.owner,
+      note.owner && !inFolder && 'Shared from role folder: ' + note.owner,
       incoming && 'Handoff addressed to this role',
       scoped && 'Tagged for this role',
       linked && 'Linked to a task match',
     ].filter(Boolean);
-    const score = item.score + (pinned ? 3 : 0) + (incoming ? 4 : 0) + (scoped ? 2 : 0) + (linked ? 0.5 : 0);
+    const score = item.score + (pinned ? 3 : 0) + (incoming ? 4 : 0) + (scoped || inFolder ? 2 : 0) + (linked ? 0.5 : 0);
     return [{ ...item, score, reasons }];
   }).sort((a, b) => b.score - a.score || compare(a.note.id, b.note.id) || compare(a.part.heading, b.part.heading));
 
@@ -169,6 +214,11 @@ export function compileContext(notes, { role, task, budget = defaultBudget, prev
       part,
       reasons: [profile.id === role ? 'Selected role profile' : 'Inherited role profile'],
     }))),
+    ...teamParts.map(part => ({
+      note: team,
+      part,
+      reasons: [part.roles.length ? 'Role guidance from team map' : 'Shared team role map'],
+    })),
     ...ranked,
   ];
   for (const { note, part, reasons } of choices) {
@@ -196,6 +246,7 @@ export function compileContext(notes, { role, task, budget = defaultBudget, prev
     }
     const nextEvidence = { path: note.path, text: part.text };
     const nextPrompt = useModel ? prompt : compressPrompt(task, [...evidence, nextEvidence]);
+    if (prose && !useModel) compressible.push({ digest, text: prose });
     if (bytes(packet(nextPrompt.text, [...blocks, block])) > budget) {
       skipped.push({ ...citation, reason: 'Exceeds byte budget' });
       continue;
@@ -203,9 +254,8 @@ export function compileContext(notes, { role, task, budget = defaultBudget, prev
     blocks.push(block);
     if (!useModel) evidence.push(nextEvidence);
     else modelSaved += bytes(part.text) - bytes(content);
-    if (prose && !useModel) compressible.push({ digest, text: prose });
     prompt = nextPrompt;
-    retained.set(variant(digest, useModel ? rate : undefined), { id: note.id, revision: note.revision, digest,
+    retained.set(variant(digest, useModel ? rate : undefined), { id: note.id, revision: memoryRevision(note), digest,
       ...(useModel ? { rate } : {}) });
     seen.add(normalized);
     included.push({ ...citation, modelCompressed: Boolean(useModel) });
@@ -225,8 +275,14 @@ export function compileContext(notes, { role, task, budget = defaultBudget, prev
   };
 }
 
+function memoryRevision(note) {
+  return note.path.startsWith('roles/') && note.path.split('/').length > 2
+    ? hashText(note.path + '\0' + note.revision)
+    : note.revision;
+}
+
 function passageDigest(note, part) {
-  return hashText(JSON.stringify([note.id, note.revision, part.heading, part.text]));
+  return hashText(JSON.stringify([note.id, memoryRevision(note), part.heading, part.text]));
 }
 
 function variant(digest, rate) {
@@ -235,6 +291,7 @@ function variant(digest, rate) {
 
 function compressibleProse(part) {
   const text = (part.heading ? part.text.split('\n').slice(1).join('\n') : part.text).trim();
-  if (bytes(text) < 300 || /[\n`<>\[\]{}]|^\s*(?:[-*+#>]|\d+[.)])/.test(text)) return null;
+  if (bytes(text) < 300 || /[`<>\[\]{}|]/.test(text) ||
+      text.split('\n').some(line => /^(?: {4}|\t|\s*(?:[-*+#>]|\d+[.)]))/.test(line))) return null;
   return text;
 }

@@ -1,10 +1,9 @@
 import { createHash } from 'node:crypto';
-import { VaultError } from './vault.js';
+import { validMemoryId, VaultError } from './vault.js';
 
 export const hashText = text => createHash('sha256').update(text).digest('hex');
 export const sizeOf = text => Buffer.byteLength(text);
 const hash = /^[a-f0-9]{64}$/;
-const id = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export function readManifest(manifest, role, vault) {
   if (manifest == null) return [];
@@ -12,7 +11,7 @@ export function readManifest(manifest, role, vault) {
     throw new VaultError('Use a version 1 manifest for the same vault, role, and retained conversation.');
   }
   for (const item of manifest.passages) {
-    if (!item || typeof item.id !== 'string' || item.id.length > 100 || !id.test(item.id) ||
+    if (!item || !validMemoryId(item.id) ||
         typeof item.revision !== 'string' || !hash.test(item.revision) ||
         typeof item.digest !== 'string' || !hash.test(item.digest) ||
         (item.rate !== undefined && ![0.5, 0.65, 0.8].includes(item.rate))) {

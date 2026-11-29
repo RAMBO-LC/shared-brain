@@ -19,16 +19,16 @@
   --font-note: calc(var(--base-font-size) * 1.0625);
   --font-code: calc(var(--base-font-size) * 0.90625);
 
-  /* Warm neutral ramp (original values). */
-  --color-base-00: #fbfbf8;
-  --color-base-10: #f5f5f0;
-  --color-base-20: #eeeee8;
-  --color-base-30: #e5e5dd;
-  --color-base-40: #d8d8cf;
-  --color-base-60: #8e9099;
-  --color-base-70: #656772;
-  --color-base-90: #30313a;
-  --color-base-100: #1c1d23;
+  /* Blue-gray neutrals for the reading and compose surfaces. */
+  --color-base-00: #ffffff;
+  --color-base-10: #f6f8fa;
+  --color-base-20: #eef3f6;
+  --color-base-30: #e5ebef;
+  --color-base-40: #d1dce4;
+  --color-base-60: #697d8d;
+  --color-base-70: #536776;
+  --color-base-90: #253644;
+  --color-base-100: #0f1720;
 
   --background-primary: var(--color-base-00);
   --background-primary-alt: #ffffff;
@@ -36,20 +36,20 @@
   --background-secondary-alt: var(--color-base-20);
   --background-modifier-hover: rgba(32, 33, 41, 0.065);
   --background-modifier-active: rgba(32, 33, 41, 0.1);
-  --background-modifier-border: #e0dfd7;
-  --background-modifier-border-strong: #cfcec5;
+  --background-modifier-border: #e5ecf1;
+  --background-modifier-border-strong: #cfdae3;
 
-  --text-normal: #26272e;
-  --text-muted: #62646e;
-  --text-faint: #92949d;
+  --text-normal: #0f1720;
+  --text-muted: #4c6273;
+  --text-faint: #607787;
   --text-on-accent: #ffffff;
   --text-error: #b23b3b;
   --text-success: #2d7a53;
   --text-warning: #96652a;
 
-  --accent-h: 262;
-  --accent-s: 56%;
-  --accent-l: 54%;
+  --accent-h: 204;
+  --accent-s: 88%;
+  --accent-l: 43%;
   --accent: hsl(var(--accent-h) var(--accent-s) var(--accent-l));
   --accent-hover: hsl(var(--accent-h) var(--accent-s) calc(var(--accent-l) - 6%));
   --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
@@ -72,10 +72,10 @@
   --shadow-modal: 0 18px 60px rgba(16, 17, 24, 0.26), 0 2px 8px rgba(16, 17, 24, 0.12);
   --ring: 0 0 0 2px var(--background-primary), 0 0 0 4px color-mix(in srgb, var(--accent) 55%, transparent);
 
-  --titlebar-height: 36px;
+  --titlebar-height: 43px;
   --statusbar-height: 22px;
   --tabbar-height: 32px;
-  --ribbon-width: 40px;
+  --ribbon-width: 44px;
   --scrollbar-thumb: rgba(38, 39, 46, 0.18);
   --scrollbar-thumb-hover: rgba(38, 39, 46, 0.3);
   --selection: color-mix(in srgb, var(--accent) 22%, transparent);
@@ -85,33 +85,34 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --color-base-00: #1b1c21;
-  --color-base-10: #17181c;
-  --color-base-20: #22232a;
-  --color-base-30: #2b2c34;
-  --color-base-40: #363741;
-  --color-base-60: #8a8c98;
-  --color-base-70: #a6a8b3;
-  --color-base-90: #d7d8df;
-  --color-base-100: #f0f0f4;
+  --color-base-00: #101820;
+  --color-base-10: #0c131a;
+  --color-base-20: #16222c;
+  --color-base-30: #243441;
+  --color-base-40: #3c4e5e;
+  --color-base-60: #8da0af;
+  --color-base-70: #a9bac9;
+  --color-base-90: #e0e8ed;
+  --color-base-100: #edf4f8;
 
-  --background-primary: #1b1c21;
-  --background-primary-alt: #202127;
-  --background-secondary: #16171b;
-  --background-secondary-alt: #212229;
+  --background-primary: #101820;
+  --background-primary-alt: #151f28;
+  --background-secondary: #0c131a;
+  --background-secondary-alt: #16232d;
   --background-modifier-hover: rgba(255, 255, 255, 0.065);
   --background-modifier-active: rgba(255, 255, 255, 0.11);
-  --background-modifier-border: #2c2d35;
-  --background-modifier-border-strong: #3a3b45;
+  --background-modifier-border: #263643;
+  --background-modifier-border-strong: #3c4e5e;
 
-  --text-normal: #e4e5ea;
-  --text-muted: #a4a6b1;
-  --text-faint: #71737f;
+  --text-normal: #edf4f8;
+  --text-muted: #a9bac9;
+  --text-faint: #8da0af;
   --text-error: #e58a8a;
   --text-success: #7dc7a0;
   --text-warning: #dfb478;
 
-  --accent-l: 66%;
+  --accent-l: 62%;
+  --text-on-accent: #08141d;
   --accent-hover: hsl(var(--accent-h) var(--accent-s) calc(var(--accent-l) + 6%));
   --accent-soft: color-mix(in srgb, var(--accent) 20%, transparent);
   --accent-softer: color-mix(in srgb, var(--accent) 11%, transparent);

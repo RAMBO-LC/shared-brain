@@ -1,4 +1,4 @@
-import type { BrainEntry, BrainInfo, BrainPacket, BrainRequest } from './brain';
+import type { BrainEntry, BrainExplanation, BrainExplanationInput, BrainInfo, BrainPacket, BrainRequest } from './brain';
 import type {
   AppSettings,
   AppearanceSettings,
@@ -41,6 +41,7 @@ export const IPC = {
   linksGraph: 'links:graph',
   brainInfo: 'brain:info',
   brainBuild: 'brain:build',
+  brainExplain: 'brain:explain',
   brainAdd: 'brain:add',
   brainExample: 'brain:example',
   shellOpenExternal: 'shell:open-external',
@@ -157,6 +158,7 @@ export interface VaultApi {
   loadWorkspace(): Promise<IpcResult<PersistedWorkspaceV1 | null>>;
   saveWorkspace(workspace: PersistedWorkspaceV1): Promise<IpcResult<{ saved: boolean }>>;
   brainInfo(): Promise<IpcResult<BrainInfo>>;
+  brainExplain(input: BrainExplanationInput): Promise<IpcResult<BrainExplanation>>;
   brainBuild(input: BrainRequest): Promise<IpcResult<BrainPacket>>;
   brainAdd(input: BrainEntry): Promise<IpcResult<{ path: string } & VaultChangedEvent>>;
   brainExample(): Promise<IpcResult<string>>;

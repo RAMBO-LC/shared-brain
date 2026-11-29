@@ -1,15 +1,17 @@
 import {
   CalendarDays,
   Layers3,
+  FlaskConical,
   FolderOpen,
   Network,
   Search,
   Settings,
 } from 'lucide-react';
 import { useStore } from '../../store/useStore';
+import type { BrainPage } from '../overlays/BrainStudio';
 import { IconButton } from '../ui/IconButton';
 
-export function Ribbon({ onOpenBrain }: { onOpenBrain: () => void }) {
+export function Ribbon({ onOpenBrain }: { onOpenBrain: (page: BrainPage) => void }) {
   const focusSearch = useStore((state) => state.focusSearch);
   const setGraphOpen = useStore((state) => state.setGraphOpen);
   const openDailyNote = useStore((state) => state.openDailyNote);
@@ -18,8 +20,11 @@ export function Ribbon({ onOpenBrain }: { onOpenBrain: () => void }) {
 
   return (
     <nav className="ribbon" aria-label="Ribbon">
-      <IconButton label="Context studio" onClick={onOpenBrain}>
+      <IconButton label="Context studio" onClick={() => onOpenBrain('studio')}>
         <Layers3 size={18} />
+      </IconButton>
+      <IconButton label="Prompt lab" onClick={() => onOpenBrain('lab')}>
+        <FlaskConical size={18} />
       </IconButton>
       <span className="ribbon-spacer" />
       <IconButton label="Search vault (Ctrl+Shift+F)" onClick={() => focusSearch()}>

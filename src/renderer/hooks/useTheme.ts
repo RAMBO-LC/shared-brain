@@ -42,14 +42,13 @@ function readableOn(hsl: Hsl | null): string {
   return hsl.l > 68 ? '#15161b' : '#ffffff';
 }
 
-/** Applies the persisted theme, accent, base font size, fonts and CSS zoom to the document. */
+/** Applies the persisted theme, accent, base font size, and fonts to the document. */
 export function useTheme(): void {
   const theme = useStore((state) => state.settings.appearance.theme);
   const accent = useStore((state) => state.settings.appearance.accentColor);
   const baseFontSize = useStore((state) => state.settings.appearance.baseFontSize);
   const fontFamily = useStore((state) => state.settings.appearance.fontFamily);
   const editorFontFamily = useStore((state) => state.settings.appearance.editorFontFamily);
-  const zoom = useStore((state) => state.settings.app.zoom);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -110,8 +109,4 @@ export function useTheme(): void {
     }
   }, [editorFontFamily]);
 
-  useEffect(() => {
-    const value = Math.min(2, Math.max(0.5, zoom));
-    document.documentElement.style.setProperty('zoom', String(value));
-  }, [zoom]);
 }

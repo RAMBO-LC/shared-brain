@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Clipboard, FileText, Layers3, Plus, Sparkles } from 'lucide-react';
 import type { BrainCitation, BrainEntry, BrainInfo, BrainManifest, BrainPacket, BrainRate } from '@shared/brain';
 import { useStore } from '../../store/useStore';
+import { PromptLab } from './PromptLab';
 import { Modal } from '../ui/Modal';
 
 const bytes = (count: number) => count.toLocaleString() + ' B';
@@ -36,7 +37,15 @@ function Sources({ title, sources, onOpen }: {
 
 const demoPrompt = 'Review invitation acceptance, expiry and retry behavior.';
 
-export function BrainStudio({ open, onClose }: { open: boolean; onClose: () => void }) {
+export type BrainPage = 'studio' | 'lab';
+
+export function BrainStudio({ page, onPage, onClose }: {
+  page: BrainPage | null;
+  onPage: (page: BrainPage) => void;
+  onClose: () => void;
+}) {
+  const open = page !== null;
+  const lab = page === 'lab';
   const vault = useStore(state => state.vault);
   const openNote = useStore(state => state.openNote);
   const saveAll = useStore(state => state.saveAll);
@@ -45,9 +54,13 @@ export function BrainStudio({ open, onClose }: { open: boolean; onClose: () => v
   const [task, setTask] = useState('');
   const [budget, setBudget] = useState('6000');
   const [rate, setRate] = useState('');
+  const [labRate, setLabRate] = useState('0.65');
+  const selectedRate = lab ? labRate : rate;
+  const [original, setOriginal] = useState('');
   const [manifest, setManifest] = useState<BrainManifest>();
   const [packet, setPacket] = useState<BrainPacket>();
-  const [mode, setMode] = useState<BrainEntry['kind']>();
+  const previewRef = useRef<HTMLDivElement>(null);
+  const [mode, setMode] = useState<'role' | 'handoff'>();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -69,10 +82,26 @@ export function BrainStudio({ open, onClose }: { open: boolean; onClose: () => v
     return () => { active = false; };
   }, [open]);
 
+  useEffect(() => {
+    if (packet && window.matchMedia('(max-width: 690px)').matches) {
+      previewRef.current?.scrollIntoView({
+        block: 'start',
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      });
+    }
+  }, [packet]);
+
   const roles = info?.roles.filter(item => item.status === 'active') ?? [];
+  const selectedRole = roles.find(item => item.id === role);
   const retained = manifest?.role === role && Boolean(manifest.passages.length);
 
   function openSource(path: string) {
+    if (path.startsWith('roles/')) {
+      const state = useStore.getState();
+      const folders = path.split('/').slice(0, -1).map((_, index, parts) => parts.slice(0, index + 1).join('/'));
+      state.setExpandedFolders([...new Set([...state.workspace.expandedFolders, ...folders])]);
+      state.setActiveLeftView('files');
+    }
     onClose();
     void openNote(path);
   }
@@ -92,9 +121,10 @@ export function BrainStudio({ open, onClose }: { open: boolean; onClose: () => v
         task,
         budget: Number(budget),
         previous: retained ? manifest : undefined,
-        rate: rate ? Number(rate) as BrainRate : undefined,
+        rate: selectedRate ? Number(selectedRate) as BrainRate : undefined,
       });
       if (!result.ok) throw new Error(result.error.message);
+      setOriginal(task);
       setPacket(result.data);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -130,8 +160,13 @@ export function BrainStudio({ open, onClose }: { open: boolean; onClose: () => v
 
   if (!open) return null;
   return (
-    <Modal title="Context studio" subtitle="Build a prompt from your team’s Markdown memory."
-      className="brain-studio" onClose={onClose} initialFocus="#brain-task">
+    <Modal title={lab ? 'Prompt lab' : 'Context studio'}
+      subtitle={lab ? 'Compare local LLMLingua-2 compression and trace the context behind it.' : 'Build a prompt from your team’s Markdown memory.'}
+      className={lab ? 'brain-studio is-lab' : 'brain-studio'} onClose={onClose} initialFocus="#brain-task">
+      <nav className="brain-page-nav" aria-label="Context tools">
+        <button type="button" aria-pressed={!lab} onClick={() => onPage('studio')}>Context studio</button>
+        <button type="button" aria-pressed={lab} onClick={() => onPage('lab')}>Prompt lab</button>
+      </nav>
       <div className="brain-grid">
         <div className="brain-compose">
           <div className="brain-section-heading">
@@ -156,6 +191,14 @@ export function BrainStudio({ open, onClose }: { open: boolean; onClose: () => v
                 {roles.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
               </select>
             </label>
+            <div className="brain-role-links">
+              <button type="button" className="brain-text-button" disabled={busy} onClick={() => {
+                if (info?.teamPath) openSource(info.teamPath);
+                else void add({ kind: 'team' });
+              }}>{info?.teamPath ? 'Open team role map' : 'Create team role map'}</button>
+              {selectedRole ? <button type="button" className="brain-text-button"
+                onClick={() => openSource(selectedRole.path)}>Open role profile</button> : null}
+            </div>
             <label>Prompt
               <textarea id="brain-task" value={task} onChange={event => setTask(event.target.value)}
                 rows={7} required maxLength={20000} spellCheck={false} disabled={busy}
@@ -171,7 +214,7 @@ export function BrainStudio({ open, onClose }: { open: boolean; onClose: () => v
                   disabled={busy} onChange={event => setBudget(event.target.value)} />
               </label>
               <label>Prose compression
-                <select value={rate} disabled={busy} onChange={event => setRate(event.target.value)}>
+                <select value={selectedRate} disabled={busy} onChange={event => lab ? setLabRate(event.target.value) : setRate(event.target.value)}>
                   <option value="">Exact reuse only</option>
                   <option value="0.8">LLMLingua-2 · 80% target</option>
                   <option value="0.65">LLMLingua-2 · 65% target</option>
@@ -201,7 +244,7 @@ export function BrainStudio({ open, onClose }: { open: boolean; onClose: () => v
             </details>
           ) : null}
         </div>
-        <div className="brain-output">
+        <div className="brain-output" ref={previewRef}>
           <div className="brain-section-heading">
             <h3><FileText size={16} /> Preview</h3>
             {packet ? <button type="button" className="button ghost sm" onClick={() => void copy(packet)}>
@@ -218,7 +261,8 @@ export function BrainStudio({ open, onClose }: { open: boolean; onClose: () => v
                 {packet.compression.modelSaved > 0 ? <div><dt>Model savings</dt><dd>{bytes(packet.compression.modelSaved)}</dd></div> : null}
               </dl>
               <progress aria-label="Context budget used" value={packet.used} max={packet.budget} />
-              <textarea className="brain-packet" aria-label="Markdown context packet" readOnly value={packet.markdown} rows={9} />
+              {lab ? <PromptLab packet={packet} original={original} roleTitle={selectedRole?.title ?? packet.role} onOpen={openSource} /> :
+                <textarea className="brain-packet" aria-label="Markdown context packet" readOnly value={packet.markdown} rows={9} />}
               {packet.invalidated.length ? <p>Updated memory: {packet.invalidated.join(', ')}</p> : null}
               <label className="brain-acknowledge">
                 <input type="checkbox" checked={manifest === packet.manifest} onChange={event => {
@@ -245,7 +289,7 @@ export function BrainStudio({ open, onClose }: { open: boolean; onClose: () => v
 }
 
 function EntryForm({ kind, roles, busy, onAdd }: {
-  kind: BrainEntry['kind'];
+  kind: 'role' | 'handoff';
   roles: BrainInfo['roles'];
   busy: boolean;
   onAdd: (input: BrainEntry) => void;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import clsx from 'clsx';
 import { AlertTriangle, FolderOpen, PanelLeft, PanelRight, RefreshCw } from 'lucide-react';
 import { useStore } from './store/useStore';
@@ -19,7 +19,7 @@ import { SettingsModal } from './components/overlays/SettingsModal';
 import { GraphView } from './components/overlays/GraphView';
 import { VaultPicker } from './components/overlays/VaultPicker';
 import { Dialogs } from './components/overlays/Dialogs';
-import { BrainStudio } from './components/overlays/BrainStudio';
+import { BrainStudio, type BrainPage } from './components/overlays/BrainStudio';
 import { Toasts } from './components/overlays/Toasts';
 
 function LoadingScreen() {
@@ -75,8 +75,17 @@ function BootErrorScreen({ message }: { message: string | null }) {
   );
 }
 
+const compactQuery = '(max-width: 900px)';
+function subscribeToViewport(notify: () => void) {
+  const media = window.matchMedia(compactQuery);
+  media.addEventListener('change', notify);
+  return () => media.removeEventListener('change', notify);
+}
+
 function WorkspaceShell() {
-  const [brainOpen, setBrainOpen] = useState(false);
+  const compact = useSyncExternalStore(subscribeToViewport, () => window.matchMedia(compactQuery).matches);
+  const [drawer, setDrawer] = useState<'left' | 'right' | null>(null);
+  const [brainPage, setBrainPage] = useState<BrainPage | null>(null);
   const panes = useStore((state) => state.workspace.panes);
   const activePaneId = useStore((state) => state.workspace.activePaneId);
   const horizontal = useStore((state) => state.workspace.splitDirection === 'horizontal');
@@ -88,26 +97,38 @@ function WorkspaceShell() {
   const setRightOpen = useStore((state) => state.setRightOpen);
   const setLeftWidth = useStore((state) => state.setLeftWidth);
   const setRightWidth = useStore((state) => state.setRightWidth);
+  const searchNonce = useStore(state => state.ui.focusSearchNonce);
+  useEffect(() => {
+    if (compact && searchNonce) setDrawer('left');
+  }, [searchNonce, compact]);
+  const showLeft = compact ? drawer === 'left' : leftOpen;
+  const showRight = compact ? drawer === 'right' : rightOpen;
+  function toggleSidebar(side: 'left' | 'right') {
+    if (compact) setDrawer(current => current === side ? null : side);
+    else if (side === 'left') setLeftOpen(!leftOpen);
+    else setRightOpen(!rightOpen);
+  }
 
   return (
     <div className="app">
-      <TitleBar />
-      <div className="app-body">
-        <Ribbon onOpenBrain={() => setBrainOpen(true)} />
-        {leftOpen ? (
-          <Sidebar side="left" />
-        ) : (
+      <TitleBar leftOpen={showLeft} rightOpen={showRight} onToggleSidebar={toggleSidebar} />
+      <div className={clsx('app-body', compact && 'is-compact')}>
+        <Ribbon onOpenBrain={setBrainPage} />
+        {compact && drawer ? <button type="button" className="sidebar-backdrop" aria-label="Dismiss sidebar" onClick={() => setDrawer(null)} /> : null}
+        {showLeft ? (
+          <Sidebar side="left" onClose={() => toggleSidebar('left')} />
+        ) : !compact && (
           <div className="sidebar-collapsed">
             <IconButton label="Show left sidebar" onClick={() => setLeftOpen(true)}>
               <PanelLeft size={18} />
             </IconButton>
           </div>
         )}
-        {leftOpen && (
+        {!compact && leftOpen && (
           <Resizer side="left" width={leftWidth} onChange={setLeftWidth} label="Resize left sidebar" />
         )}
         <main className="app-main">
-          <div className={clsx('workspace', horizontal && 'is-horizontal')}>
+          <div className={clsx('workspace', (horizontal || compact) && 'is-horizontal')}>
             {panes.map((pane) => (
               <Pane
                 key={pane.id}
@@ -120,16 +141,16 @@ function WorkspaceShell() {
           </div>
           <StatusBar />
         </main>
-        {rightOpen ? (
-          <Sidebar side="right" />
-        ) : (
+        {showRight ? (
+          <Sidebar side="right" onClose={() => toggleSidebar('right')} />
+        ) : !compact && (
           <div className="sidebar-collapsed sidebar-collapsed-right">
             <IconButton label="Show right sidebar" onClick={() => setRightOpen(true)}>
               <PanelRight size={18} />
             </IconButton>
           </div>
         )}
-        {rightOpen && (
+        {!compact && rightOpen && (
           <Resizer
             side="right"
             width={rightWidth}
@@ -143,7 +164,7 @@ function WorkspaceShell() {
       <CommandPalette />
       <SettingsModal />
       <GraphView />
-      <BrainStudio open={brainOpen} onClose={() => setBrainOpen(false)} />
+      <BrainStudio page={brainPage} onPage={setBrainPage} onClose={() => setBrainPage(null)} />
       <Dialogs />
       <Toasts />
     </div>

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -18,10 +18,10 @@ test('routes handoffs, inherits nested roles, and cites passages in a strict UTF
   const packet = packetFor();
   assert.match(packet.markdown, /24 hours/);
   assert.match(packet.markdown, /Open checks/);
-  assert.match(packet.markdown, /roles\/team\.md/);
+  assert.match(packet.markdown, /roles\/team\/team\.md/);
   assert.equal(packet.used, Buffer.byteLength(packet.markdown));
   assert.doesNotMatch(packetFor({ role: 'qa' }).markdown, /Open checks/);
-  assert.match(packetFor({ role: 'qa' }).markdown, /roles\/team\.md/);
+  assert.match(packetFor({ role: 'qa' }).markdown, /roles\/team\/team\.md/);
   const small = packetFor({ task: 'Review invitation acceptance 例', budget: 1000 });
   assert.ok(small.used <= 1000);
   assert.ok(small.skipped.some(item => item.reason === 'Exceeds byte budget'));
@@ -92,12 +92,16 @@ test('writes connected roles and handoffs into the same vault and binds manifest
     cpSync(fixture().root, root, { recursive: true });
     cpSync(fixture().root, other, { recursive: true });
     const role = addEntry(root, { kind: 'role', title: 'Frontend specialist', parent: 'implementer' });
-    assert.equal(role.path, 'roles/frontend-specialist.md');
+    assert.equal(role.path, 'roles/frontend-specialist/frontend-specialist.md');
     assert.match(readFileSync(join(root, role.path), 'utf8'), /inherits: \["implementer"\]/);
+    assert.match(readFileSync(join(root, 'roles/frontend-specialist/shared-knowledge.md'), 'utf8'), /share: "team"/);
+    const originalMap = readFileSync(join(root, 'role.md'), 'utf8');
+    addEntry(root, { kind: 'team' });
+    assert.equal(readFileSync(join(root, 'role.md'), 'utf8'), originalMap);
     const handoff = addEntry(root, { kind: 'handoff', title: 'Frontend check', from: 'reviewer', to: 'frontend-specialist', summary: 'Check the repeat invitation action.' });
     const result = await buildPacket(root, { ...request, role: 'frontend-specialist' });
     assert.ok(result.included.some(item => item.path === handoff.path));
-    assert.throws(() => addEntry(root, { kind: 'role', title: 'Frontend specialist', parent: '' }), /changed on disk/);
+    assert.throws(() => addEntry(root, { kind: 'role', title: 'Frontend specialist', parent: '' }), /already uses/);
     const original = await buildPacket(root, request);
     await assert.rejects(() => buildPacket(other, { ...request, previous: original.manifest }), /same vault/);
     writeFileSync(join(root, 'notes', 'broken.md'), '---\nkind: typo\n---\n');
@@ -110,7 +114,43 @@ test('writes connected roles and handoffs into the same vault and binds manifest
 test('graph connects role inheritance and handoff participants from vault metadata', () => {
   const contents = new Map(fixture().read().notes.map(note => [note.path, note.raw]));
   const edges = brainRelationships(contents);
-  assert.ok(edges.some(edge => edge.from === 'roles/qa.md' && edge.to === 'roles/reviewer.md' && edge.alias === 'Parent role'));
-  assert.ok(edges.some(edge => edge.from === 'notes/invite-review.md' && edge.to === 'roles/implementer.md' && edge.alias === 'Handoff sender'));
-  assert.ok(edges.some(edge => edge.from === 'notes/invite-review.md' && edge.to === 'roles/reviewer.md' && edge.alias === 'Handoff recipient'));
+  assert.ok(edges.some(edge => edge.from === 'roles/qa/qa.md' && edge.to === 'roles/reviewer/reviewer.md' && edge.alias === 'Parent role'));
+  assert.ok(edges.some(edge => edge.from === 'notes/invite-review.md' && edge.to === 'roles/implementer/implementer.md' && edge.alias === 'Handoff sender'));
+  assert.ok(edges.some(edge => edge.from === 'notes/invite-review.md' && edge.to === 'roles/reviewer/reviewer.md' && edge.alias === 'Handoff recipient'));
+});
+
+test('role folders scope project notes and team sections while sharing selected memories', () => {
+  const reviewer = packetFor();
+  assert.match(reviewer.markdown, /before sign-off/);
+  assert.match(reviewer.markdown, /against the first successful request/);
+  assert.match(reviewer.markdown, /Mobile email previews/);
+  assert.doesNotMatch(reviewer.markdown, /Forward behavior changes/);
+  assert.doesNotMatch(reviewer.markdown, /cross-browser acceptance matrix/);
+  const implementer = packetFor({ role: 'implementer' });
+  assert.match(implementer.markdown, /Forward behavior changes/);
+  assert.doesNotMatch(implementer.markdown, /before sign-off|against the first successful request/);
+  const next = packetFor({ previous: reviewer.manifest });
+  assert.ok(next.reused.some(item => item.id === 'roles/reviewer/project-context'));
+  assert.equal(next.markdown.trim(), request.task);
+});
+
+test('legacy flat roles remain usable and folder notation disambiguates nested notes', () => {
+  const root = mkdtempSync(join(tmpdir(), 'shared-brain-layout-'));
+  try {
+    cpSync(fixture().root, root, { recursive: true });
+    mkdirSync(join(root, 'roles/reviewer/project'), { recursive: true });
+    writeFileSync(join(root, 'roles/reviewer/project/Retry Notes.md'), '# Retry review\n\nRemember the first attempt.');
+    writeFileSync(join(root, 'roles/reviewer/reviewer.md'), '# Reviewer\n\nSee [[project/Retry Notes]].');
+    writeFileSync(join(root, 'roles/reviewer.md'), '# Legacy reviewer');
+    writeFileSync(join(root, 'roles/legacy.md'), '# Legacy role\n\nUse the checked-in instructions.');
+    const vault = new Vault(root).read();
+    assert.equal(vault.notes.find(item => item.id === 'reviewer').path, 'roles/reviewer/reviewer.md');
+    assert.ok(vault.issues.some(issue => issue.message.includes('Both role profiles exist')));
+    assert.ok(!lintVault(vault).some(issue => issue.message.includes('Retry Notes')));
+    const packet = packetFor({}, vault.notes);
+    assert.ok(packet.included.some(item => item.id === 'roles/reviewer/project/Retry Notes'));
+    assert.match(packetFor({ role: 'legacy' }, vault.notes).markdown, /checked-in instructions/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

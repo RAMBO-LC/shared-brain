@@ -1806,16 +1806,16 @@ button.tag-chip:hover {
 /* ---------------------------------------------------------------- Overlays */
 
 .overlay {
+  --overlay-edge: clamp(8px, 2.5vmin, 24px);
   position: fixed;
   inset: 0;
   z-index: 50;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
-  background: color-mix(in srgb, var(--color-base-100) 22%, transparent);
+  padding: var(--overlay-edge);
+  background: color-mix(in srgb, #071018 22%, transparent);
   backdrop-filter: blur(3px);
-  animation: fade-in 110ms ease-out;
 }
 .overlay.is-top {
   align-items: flex-start;
@@ -1825,7 +1825,7 @@ button.tag-chip:hover {
   display: flex;
   flex-direction: column;
   width: min(560px, 100%);
-  max-height: min(78vh, 720px);
+  max-height: min(720px, calc(100dvh - 2 * var(--overlay-edge)));
   border: 1px solid var(--background-modifier-border-strong);
   border-radius: var(--radius-lg);
   background: var(--background-primary-alt);
@@ -2455,15 +2455,14 @@ button.tag-chip:hover {
   font-size: var(--font-tiny);
 }
 .picker-main {
-  flex: 1;
+  flex: 1 0 auto;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 38px 24px;
+  padding: clamp(14px, 5vmin, 38px) clamp(10px, 4vw, 24px);
 }
 .picker-card {
   width: min(640px, 100%);
-  padding: 28px;
+  margin: auto;
+  padding: clamp(14px, 4vw, 28px);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-lg);
   background: var(--background-primary-alt);
@@ -2687,9 +2686,7 @@ button.tag-chip:hover {
   width: 100%;
   height: 100%;
   cursor: grab;
-}
-.graph-canvas.is-panning {
-  cursor: grabbing;
+  touch-action: none;
 }
 .graph-hint {
   position: absolute;
@@ -2719,8 +2716,15 @@ button.tag-chip:hover {
   background: var(--accent);
   vertical-align: 0;
 }
+.legend-dot.is-team { background: var(--color-cyan); }
+.legend-dot.is-role { background: var(--color-purple); }
 .legend-dot.is-muted {
   background: var(--text-faint);
+}
+@media (max-width: 740px) {
+  .graph-hint { bottom: 30px; right: 12px; }
+  .graph-legend { left: 12px; right: auto; }
+  .graph-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 .graph-empty {
   display: flex;
@@ -2818,14 +2822,8 @@ button.tag-chip:hover {
   }
 }
 @keyframes modal-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+  from { transform: translateY(4px); }
+  to { transform: translateY(0); }
 }
 @keyframes toast-in {
   from {
@@ -2864,4 +2862,38 @@ button.tag-chip:hover {
     flex-wrap: wrap;
     gap: 8px;
   }
+}
+
+/* Keep the workspace usable while sidebars are open or the app is zoomed. */
+.app-body { position: relative; }
+.title-bar { border-bottom: 1px solid var(--background-modifier-border); }
+.vault-chip, .search-strip, .button, .ribbon .icon-button { border-radius: 999px; }
+.ribbon .icon-button:hover { background: var(--accent-softer); color: var(--accent); }
+.button:disabled { opacity: .55; cursor: default; }
+.sidebar { max-width: clamp(160px, 27vw, 520px); }
+.sidebar-backdrop { display: none; }
+.app-body.is-compact .sidebar {
+  position: absolute; inset-block: 0; z-index: 15;
+  max-width: calc(100% - var(--ribbon-width) - 24px);
+  box-shadow: var(--shadow-soft);
+}
+.app-body.is-compact .sidebar-left { left: var(--ribbon-width); }
+.app-body.is-compact .sidebar-right { right: 0; }
+.app-body.is-compact .sidebar-backdrop {
+  display: block; position: absolute; inset: 0 0 0 var(--ribbon-width); z-index: 14;
+  background: #07101855; border: 0; border-radius: 0;
+}
+.graph-dialog { max-width: 100%; max-height: calc(100dvh - 2 * var(--overlay-edge)); }
+@media (max-width: 660px) {
+  .search-strip .kbd { display: none; }
+  .titlebar-right .icon-button { width: 24px; }
+}
+@media (max-width: 430px) {
+  .titlebar-left .icon-button { display: none; }
+  .search-strip { padding-inline: 5px; }
+  .search-strip-label { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .overlay, .modal { animation: none; }
+  .button, .icon-button { transition: none; }
 }

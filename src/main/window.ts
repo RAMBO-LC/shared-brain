@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { BrowserWindow, shell } from 'electron';
+import { BrowserWindow, screen, shell } from 'electron';
 import { isAllowedExternalUrl, secureWebPreferences } from './security';
 
 export interface WindowBounds {
@@ -45,6 +45,7 @@ function sanitizeBounds(raw: unknown): WindowBounds {
 export class WindowStateStore {
   private readonly file: string;
   private cache: Record<string, WindowBounds> | null = null;
+  private writes: Promise<void> = Promise.resolve();
 
   constructor(userDataDirectory: string) {
     this.file = path.join(userDataDirectory, 'window-state.json');
@@ -72,7 +73,13 @@ export class WindowStateStore {
     return { ...(all[key] ?? DEFAULT_BOUNDS) };
   }
 
-  async save(key: string, bounds: WindowBounds): Promise<void> {
+  save(key: string, bounds: WindowBounds): Promise<void> {
+    const next = this.writes.catch(() => undefined).then(() => this.write(key, bounds));
+    this.writes = next;
+    return next;
+  }
+
+  private async write(key: string, bounds: WindowBounds): Promise<void> {
     const all = await this.loadAll();
     all[key] = sanitizeBounds(bounds);
     await fs.mkdir(path.dirname(this.file), { recursive: true });
@@ -100,15 +107,22 @@ export function createMainWindow(options: {
   preloadPath: string;
   bounds: WindowBounds;
 }): BrowserWindow {
+  const bounds = options.bounds;
+  const positioned = bounds.x !== undefined && bounds.y !== undefined;
+  const area = positioned
+    ? screen.getDisplayMatching({ x: bounds.x!, y: bounds.y!, width: bounds.width, height: bounds.height }).workArea
+    : screen.getPrimaryDisplay().workArea;
+  const width = Math.min(area.width, bounds.width);
+  const height = Math.min(area.height, bounds.height);
   const window = new BrowserWindow({
-    x: options.bounds.x,
-    y: options.bounds.y,
-    width: options.bounds.width,
-    height: options.bounds.height,
-    minWidth: 640,
-    minHeight: 420,
+    x: positioned ? Math.min(area.x + area.width - width, Math.max(area.x, bounds.x!)) : undefined,
+    y: positioned ? Math.min(area.y + area.height - height, Math.max(area.y, bounds.y!)) : undefined,
+    width,
+    height,
+    minWidth: Math.min(area.width, 640),
+    minHeight: Math.min(area.height, 420),
     show: false,
-    backgroundColor: '#16161c',
+    backgroundColor: '#101820',
     title: 'Shared Brain',
     autoHideMenuBar: false,
     webPreferences: secureWebPreferences(options.preloadPath),

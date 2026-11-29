@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Maximize2, Network, X } from 'lucide-react';
-import clsx from 'clsx';
 import { activePathOf, useStore } from '../../store/useStore';
 import { IconButton } from '../ui/IconButton';
 import { Toggle } from '../ui/Toggle';
@@ -9,7 +8,6 @@ import { Modal } from '../ui/Modal';
 interface SimNode {
   path: string;
   title: string;
-  linkCount: number;
   x: number;
   y: number;
   vx: number;
@@ -22,13 +20,62 @@ interface SimEdge {
   to: number;
 }
 
-interface View {
+interface Point {
   x: number;
   y: number;
+}
+
+interface View extends Point {
   scale: number;
 }
 
 const MAX_NODES = 500;
+
+function isRoleProfile(path: string): boolean {
+  return /^roles\/([^/]+)(?:\/\1)?\.md$/.test(path);
+}
+
+function tick(nodes: SimNode[], edges: SimEdge[], alpha: number, pinned: SimNode | null): void {
+  for (const [index, first] of nodes.entries()) {
+    for (let other = index + 1; other < nodes.length; other += 1) {
+      const second = nodes[other]!;
+      const dx = first.x - second.x || 0.01;
+      const dy = first.y - second.y || 0.01;
+      const distanceSquared = dx * dx + dy * dy;
+      if (distanceSquared > 160_000) continue;
+      const distance = Math.sqrt(distanceSquared);
+      const spacing = first.radius + second.radius + 9;
+      const force = (4600 / Math.max(100, distanceSquared) + Math.max(0, spacing - distance) * 0.11) * alpha / distance;
+      first.vx += dx * force;
+      first.vy += dy * force;
+      second.vx -= dx * force;
+      second.vy -= dy * force;
+    }
+  }
+  for (const edge of edges) {
+    const first = nodes[edge.from]!;
+    const second = nodes[edge.to]!;
+    const dx = second.x - first.x;
+    const dy = second.y - first.y;
+    const distance = Math.hypot(dx, dy) || 1;
+    const force = (distance - 108) * 0.025 * alpha / distance;
+    first.vx += dx * force;
+    first.vy += dy * force;
+    second.vx -= dx * force;
+    second.vy -= dy * force;
+  }
+  for (const node of nodes) {
+    if (node === pinned) {
+      node.vx = 0;
+      node.vy = 0;
+      continue;
+    }
+    node.vx = Math.max(-14, Math.min(14, (node.vx - node.x * 0.0015 * alpha) * 0.79));
+    node.vy = Math.max(-14, Math.min(14, (node.vy - node.y * 0.0015 * alpha) * 0.79));
+    node.x += node.vx;
+    node.y += node.vy;
+  }
+}
 
 export function GraphView() {
   const open = useStore((state) => state.ui.graphOpen);
@@ -41,13 +88,10 @@ export function GraphView() {
   const openNote = useStore((state) => state.openNote);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const drawRef = useRef<(() => void) | null>(null);
   const fitRef = useRef<(() => void) | null>(null);
-  const hoverRef = useRef<string | null>(null);
-  const [dragging, setDragging] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
 
-  const { nodes, edges } = useMemo(() => {
+  const { nodes: initialNodes, edges } = useMemo(() => {
     let visible = allNodes;
     if (local && activePath) {
       const keep = new Set<string>([activePath]);
@@ -58,9 +102,7 @@ export function GraphView() {
       visible = allNodes.filter((node) => keep.has(node.path));
     }
 
-    let truncated = false;
     if (visible.length > MAX_NODES) {
-      truncated = true;
       visible = [...visible]
         .sort((a, b) => b.linkCount - a.linkCount || a.path.localeCompare(b.path))
         .slice(0, MAX_NODES);
@@ -73,8 +115,7 @@ export function GraphView() {
       const spread = 80 + Math.sqrt(order + 1) * 34;
       return {
         path: node.path,
-        title: node.title,
-        linkCount: node.linkCount,
+        title: node.path === 'role.md' ? 'Team role map' : node.title,
         x: Math.cos(angle) * spread,
         y: Math.sin(angle) * spread,
         vx: 0,
@@ -107,10 +148,10 @@ export function GraphView() {
       simEdges.push({ from, to });
     }
 
-    return { nodes: simNodes, edges: simEdges, truncated };
+    return { nodes: simNodes, edges: simEdges };
   }, [allNodes, allEdges, local, activePath]);
 
-  const shownCount = nodes.length;
+  const shownCount = initialNodes.length;
 
   useEffect(() => {
     if (!open) return;
@@ -120,11 +161,21 @@ export function GraphView() {
     const context = canvas.getContext('2d');
     if (!context) return;
 
+    // Copy the initial layout. Effect re-runs must never mutate React's memoized data.
+    const nodes = initialNodes.map(node => ({ ...node }));
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let width = Math.max(1, stage.clientWidth);
     let height = Math.max(1, stage.clientHeight);
     const dpr = Math.min(2.5, window.devicePixelRatio || 1);
     const view: View = { x: width / 2, y: height / 2, scale: 1 };
+    let targetView: View = { ...view };
     let frame = 0;
+    let lastFrame = 0;
+    let physicsTime = 0;
+    let alpha = reducedMotion ? 0 : 0.88;
+    let hoveredPath: string | null = null;
+    setHovered(null);
+    let gesture: { pointer: number; start: Point; pan: Point; offset: Point; node: SimNode | null; moved: boolean } | null = null;
 
     const style = getComputedStyle(document.documentElement);
     const accent = style.getPropertyValue('--accent').trim() || '#7a5cb8';
@@ -133,55 +184,11 @@ export function GraphView() {
     const border = style.getPropertyValue('--background-modifier-border-strong').trim() || '#cfcec5';
     const background = style.getPropertyValue('--background-primary').trim() || '#ffffff';
 
-    // Deterministic force layout: repulsion, edge springs and a weak centring force.
-    const count = nodes.length;
-    const iterations = Math.min(220, Math.max(90, Math.round(120000 / Math.max(30, count))));
-    for (let step = 0; step < iterations; step += 1) {
-      const alpha = 1 - step / iterations;
-      for (let a = 0; a < count; a += 1) {
-        const first = nodes[a]!;
-        for (let b = a + 1; b < count; b += 1) {
-          const second = nodes[b]!;
-          let dx = first.x - second.x;
-          let dy = first.y - second.y;
-          let distanceSq = dx * dx + dy * dy;
-          if (distanceSq < 1) {
-            dx = 0.5 + Math.random() * 0.5;
-            dy = 0.5 + Math.random() * 0.5;
-            distanceSq = dx * dx + dy * dy;
-          }
-          const distance = Math.sqrt(distanceSq);
-          const force = (2600 / distanceSq) * alpha;
-          const fx = (dx / distance) * force;
-          const fy = (dy / distance) * force;
-          first.vx += fx;
-          first.vy += fy;
-          second.vx -= fx;
-          second.vy -= fy;
-        }
-      }
-      for (const edge of edges) {
-        const first = nodes[edge.from]!;
-        const second = nodes[edge.to]!;
-        const dx = second.x - first.x;
-        const dy = second.y - first.y;
-        const distance = Math.sqrt(dx * dx + dy * dy) || 1;
-        const force = (distance - 110) * 0.018;
-        const fx = (dx / distance) * force;
-        const fy = (dy / distance) * force;
-        first.vx += fx;
-        first.vy += fy;
-        second.vx -= fx;
-        second.vy -= fy;
-      }
-      for (const node of nodes) {
-        node.vx -= node.x * 0.0025 * alpha;
-        node.vy -= node.y * 0.0025 * alpha;
-        node.vx = Math.max(-10, Math.min(10, node.vx * 0.84));
-        node.vy = Math.max(-10, Math.min(10, node.vy * 0.84));
-        node.x += node.vx;
-        node.y += node.vy;
-      }
+    const teamColor = style.getPropertyValue('--color-cyan').trim() || '#3c8087';
+    const roleColor = style.getPropertyValue('--color-purple').trim() || accent;
+    const font = style.getPropertyValue('--font-ui').trim() || 'sans-serif';
+    if (reducedMotion) {
+      for (let step = 0; step < 24; step += 1) tick(nodes, edges, 0.7, null);
     }
 
     const toWorld = (x: number, y: number): { x: number; y: number } => ({
@@ -189,7 +196,7 @@ export function GraphView() {
       y: (y - view.y) / view.scale,
     });
 
-    const fit = (): void => {
+    const fit = (immediate = false): void => {
       if (nodes.length === 0) return;
       let minX = Infinity;
       let minY = Infinity;
@@ -203,14 +210,14 @@ export function GraphView() {
       }
       const spanX = Math.max(40, maxX - minX);
       const spanY = Math.max(40, maxY - minY);
-      view.scale = Math.max(
+      const scale = Math.max(
         0.18,
         Math.min(2, Math.min((width - 90) / spanX, (height - 90) / spanY)),
       );
       const centerX = (minX + maxX) / 2;
       const centerY = (minY + maxY) / 2;
-      view.x = width / 2 - centerX * view.scale;
-      view.y = height / 2 - centerY * view.scale;
+      targetView = { scale, x: width / 2 - centerX * scale, y: height / 2 - centerY * scale };
+      if (immediate || reducedMotion) Object.assign(view, targetView);
     };
 
     const draw = (): void => {
@@ -233,14 +240,15 @@ export function GraphView() {
       }
       context.stroke();
 
-      if (activePath) {
+      const focused = hoveredPath ?? activePath;
+      if (focused) {
         context.strokeStyle = accent;
         context.globalAlpha = 0.75;
         context.beginPath();
         for (const edge of edges) {
           const first = nodes[edge.from]!;
           const second = nodes[edge.to]!;
-          if (first.path !== activePath && second.path !== activePath) continue;
+          if (first.path !== focused && second.path !== focused) continue;
           context.moveTo(first.x, first.y);
           context.lineTo(second.x, second.y);
         }
@@ -250,10 +258,11 @@ export function GraphView() {
 
       for (const node of nodes) {
         const isActive = node.path === activePath;
-        const isHovered = node.path === hoverRef.current;
+        const isHovered = node.path === hoveredPath;
         context.beginPath();
         context.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
-        context.fillStyle = isActive ? accent : isHovered ? textNormal : textFaint;
+        context.fillStyle = isActive || isHovered ? accent
+          : node.path === 'role.md' ? teamColor : isRoleProfile(node.path) ? roleColor : textFaint;
         context.globalAlpha = isActive || isHovered ? 1 : 0.78;
         context.fill();
         context.globalAlpha = 1;
@@ -262,16 +271,16 @@ export function GraphView() {
         context.stroke();
       }
 
-      const showAllLabels = nodes.length <= 130 || view.scale > 1.05;
+      const showAllLabels = nodes.length <= 40 || view.scale > 1.15;
       const fontSize = 11 / view.scale;
-      context.font = `${fontSize}px var(--font-ui, sans-serif)`;
+      context.font = `${fontSize}px ${font}`;
       context.textAlign = 'center';
       context.textBaseline = 'bottom';
       for (const node of nodes) {
-        if (!showAllLabels && node.path !== activePath && node.path !== hoverRef.current) continue;
+        if (!showAllLabels && node.path !== activePath && node.path !== hoveredPath && node.path !== 'role.md') continue;
         const label = node.title.length > 34 ? `${node.title.slice(0, 33)}…` : node.title;
         context.fillStyle =
-          node.path === activePath || node.path === hoverRef.current ? textNormal : textFaint;
+          node.path === activePath || node.path === hoveredPath ? textNormal : textFaint;
         context.fillText(label, node.x, node.y - node.radius - 3 / view.scale);
       }
 
@@ -305,106 +314,156 @@ export function GraphView() {
       canvas.style.height = `${height}px`;
     };
 
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(update);
+    }
+
+    function update(now: number) {
+      frame = 0;
+      const elapsed = lastFrame ? Math.min(34, now - lastFrame) : 17;
+      lastFrame = now;
+      const animating = alpha > 0.018;
+      if (animating) {
+        physicsTime = Math.min(34, physicsTime + elapsed);
+        if (physicsTime >= 16) {
+          physicsTime -= 16;
+          tick(nodes, edges, alpha, gesture?.moved ? gesture.node : null);
+          alpha *= gesture?.moved && gesture.node ? 0.992 : 0.94;
+        }
+      }
+      const movingCamera = Math.abs(targetView.x - view.x) > 0.15 || Math.abs(targetView.y - view.y) > 0.15 ||
+        Math.abs(targetView.scale - view.scale) > 0.0004;
+      if (movingCamera && !reducedMotion) {
+        const ease = 1 - Math.exp(-elapsed / 52);
+        view.x += (targetView.x - view.x) * ease;
+        view.y += (targetView.y - view.y) * ease;
+        view.scale += (targetView.scale - view.scale) * ease;
+      } else {
+        Object.assign(view, targetView);
+      }
+      draw();
+      if (animating || movingCamera && !reducedMotion) schedule();
+      else lastFrame = 0;
+    }
+
     const observer = new ResizeObserver(() => {
       const previousWidth = width;
       const previousHeight = height;
       resize();
-      view.x += (width - previousWidth) / 2;
-      view.y += (height - previousHeight) / 2;
-      draw();
+      const dx = (width - previousWidth) / 2;
+      const dy = (height - previousHeight) / 2;
+      view.x += dx;
+      view.y += dy;
+      targetView.x += dx;
+      targetView.y += dy;
+      schedule();
     });
     observer.observe(stage);
 
     resize();
-    fit();
+    fit(true);
     draw();
-
-    drawRef.current = draw;
+    schedule();
     fitRef.current = () => {
       fit();
-      draw();
+      schedule();
     };
 
-    let pointerDown = false;
-    let moved = false;
-    let start = { x: 0, y: 0, panX: 0, panY: 0 };
-    let activePointer = -1;
-
-    const position = (event: PointerEvent): { x: number; y: number } => {
+    const position = (event: MouseEvent): Point => {
       const rect = canvas.getBoundingClientRect();
       return { x: event.clientX - rect.left, y: event.clientY - rect.top };
     };
 
     const onPointerDown = (event: PointerEvent): void => {
-      if (event.button !== 0) return;
+      if (event.button !== 0 || gesture) return;
       const point = position(event);
-      pointerDown = true;
-      moved = false;
-      activePointer = event.pointerId;
-      start = { x: point.x, y: point.y, panX: view.x, panY: view.y };
-      try {
-        canvas.setPointerCapture(event.pointerId);
-      } catch {
-        // pointer capture is best-effort
-      }
-      setDragging(true);
+      const node = nodeAt(point.x, point.y);
+      const world = toWorld(point.x, point.y);
+      targetView = { ...view };
+      gesture = {
+        pointer: event.pointerId,
+        start: point,
+        pan: { x: view.x, y: view.y },
+        offset: { x: node ? node.x - world.x : 0, y: node ? node.y - world.y : 0 },
+        node,
+        moved: false,
+      };
+      canvas.setPointerCapture(event.pointerId);
+      canvas.style.cursor = 'grabbing';
     };
 
     const onPointerMove = (event: PointerEvent): void => {
       const point = position(event);
-      if (pointerDown) {
-        const dx = point.x - start.x;
-        const dy = point.y - start.y;
-        if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
-        view.x = start.panX + dx;
-        view.y = start.panY + dy;
-        draw();
+      if (gesture?.pointer === event.pointerId) {
+        const dx = point.x - gesture.start.x;
+        const dy = point.y - gesture.start.y;
+        if (!gesture.moved && Math.hypot(dx, dy) < 4) return;
+        gesture.moved = true;
+        if (gesture.node) {
+          const world = toWorld(point.x, point.y);
+          gesture.node.x = world.x + gesture.offset.x;
+          gesture.node.y = world.y + gesture.offset.y;
+          if (reducedMotion) tick(nodes, edges, 0.18, gesture.node);
+          else alpha = Math.max(0.55, alpha);
+        } else {
+          view.x = targetView.x = gesture.pan.x + dx;
+          view.y = targetView.y = gesture.pan.y + dy;
+        }
+        schedule();
         return;
       }
       const node = nodeAt(point.x, point.y);
-      if ((node?.path ?? null) !== hoverRef.current) {
-        hoverRef.current = node?.path ?? null;
-        setHovered(node?.path ?? null);
+      if ((node?.path ?? null) !== hoveredPath) {
+        hoveredPath = node?.path ?? null;
+        setHovered(hoveredPath);
         canvas.style.cursor = node ? 'pointer' : 'grab';
-        draw();
+        schedule();
       }
     };
 
-    const onPointerUp = (event: PointerEvent): void => {
-      if (!pointerDown || event.pointerId !== activePointer) return;
-      pointerDown = false;
-      activePointer = -1;
-      setDragging(false);
-      try {
-        canvas.releasePointerCapture(event.pointerId);
-      } catch {
-        // ignore
+    const onPointerLeave = () => {
+      if (gesture) return;
+      hoveredPath = null;
+      setHovered(null);
+      schedule();
+    };
+
+    const finishGesture = (event: PointerEvent): void => {
+      if (gesture?.pointer !== event.pointerId) return;
+      const { node, moved } = gesture;
+      gesture = null;
+      if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+      canvas.style.cursor = 'grab';
+      if (node && moved && !reducedMotion) {
+        alpha = Math.max(0.45, alpha);
+        schedule();
       }
-      if (!moved) {
-        const point = position(event);
-        const node = nodeAt(point.x, point.y);
-        if (node) {
-          setGraphOpen(false);
-          void openNote(node.path);
-        }
+      if (event.type === 'pointerup' && node && !moved) {
+        setGraphOpen(false);
+        void openNote(node.path);
       }
     };
 
     const onWheel = (event: WheelEvent): void => {
       event.preventDefault();
-      const point = position(event as unknown as PointerEvent);
-      const world = toWorld(point.x, point.y);
-      const factor = Math.exp(-event.deltaY * 0.0015);
-      view.scale = Math.max(0.15, Math.min(3.5, view.scale * factor));
-      view.x = point.x - world.x * view.scale;
-      view.y = point.y - world.y * view.scale;
-      draw();
+      const point = position(event);
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1;
+      const scale = Math.max(0.15, Math.min(3.5, targetView.scale * Math.exp(-event.deltaY * unit * 0.0015)));
+      const factor = scale / targetView.scale;
+      targetView = {
+        scale,
+        x: point.x - (point.x - targetView.x) * factor,
+        y: point.y - (point.y - targetView.y) * factor,
+      };
+      schedule();
     };
 
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointermove', onPointerMove);
-    canvas.addEventListener('pointerup', onPointerUp);
-    canvas.addEventListener('pointercancel', onPointerUp);
+    canvas.addEventListener('pointerup', finishGesture);
+    canvas.addEventListener('pointercancel', finishGesture);
+    canvas.addEventListener('lostpointercapture', finishGesture);
+    canvas.addEventListener('pointerleave', onPointerLeave);
     canvas.addEventListener('wheel', onWheel, { passive: false });
 
     return () => {
@@ -412,14 +471,14 @@ export function GraphView() {
       observer.disconnect();
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
-      canvas.removeEventListener('pointerup', onPointerUp);
-      canvas.removeEventListener('pointercancel', onPointerUp);
+      canvas.removeEventListener('pointerup', finishGesture);
+      canvas.removeEventListener('pointercancel', finishGesture);
+      canvas.removeEventListener('lostpointercapture', finishGesture);
+      canvas.removeEventListener('pointerleave', onPointerLeave);
       canvas.removeEventListener('wheel', onWheel);
-      drawRef.current = null;
       fitRef.current = null;
-      hoverRef.current = null;
     };
-  }, [open, nodes, edges, activePath, shownCount, setGraphOpen, openNote]);
+  }, [open, initialNodes, edges, activePath, shownCount, setGraphOpen, openNote]);
 
   if (!open) return null;
 
@@ -461,19 +520,21 @@ export function GraphView() {
           <>
             <canvas
               ref={canvasRef}
-              className={clsx('graph-canvas', dragging && 'is-panning')}
+              className="graph-canvas"
               aria-label="Force-directed link graph"
               role="img"
             />
-            <div className="graph-hint">Drag to pan · scroll to zoom · click a note to open</div>
+            <div className="graph-hint">Drag a node to move it · drag the background to pan · scroll to zoom</div>
             <div className="graph-legend">
               <span>
                 <span className="legend-dot" />
                 Current note
               </span>
+              <span><span className="legend-dot is-team" /> Team map</span>
+              <span><span className="legend-dot is-role" /> Roles</span>
               <span>
                 <span className="legend-dot is-muted" />
-                Other notes
+                Notes
               </span>
             </div>
           </>
