@@ -65,10 +65,8 @@ export interface ClosePrompt {
 export interface UIState {
   paletteOpen: boolean;
   quickOpenOpen: boolean;
-  settingsOpen: boolean;
   settingsSection: SettingsSection;
-  graphOpen: boolean;
-  graphLocal: boolean;
+  graphScopes: Record<string, { path: string | null; depth: GraphDepth }>;
   focusSearchNonce: number;
   closePrompt: ClosePrompt | null;
   deleteTarget: { path: string; kind: 'file' | 'folder' } | null;
@@ -176,8 +174,9 @@ export interface AppStore {
   setPaletteOpen: (open: boolean) => void;
   setQuickOpenOpen: (open: boolean) => void;
   setSettingsOpen: (open: boolean, section?: SettingsSection) => void;
-  setGraphOpen: (open: boolean) => void;
-  setGraphLocal: (local: boolean) => void;
+  openToolTab: (tab: ToolTab, options?: { paneId?: string; local?: boolean; skipHistory?: boolean }) => void;
+  openGraph: (options?: { local?: boolean }) => void;
+  setGraphScope: (paneId: string, path: string | null, depth: GraphDepth) => void;
   pushToast: (toast: Omit<Toast, 'id'>) => void;
   dismissToast: (id: string) => void;
 }
@@ -216,3 +215,18 @@ export function defaultWorkspace(): PersistedWorkspaceV1 {
     viewModes: {},
   };
 }
+
+/** A workspace tab ID. All filesystem tabs are Markdown paths. */
+export const GRAPH_TAB = ':graph';
+export const STUDIO_TAB = ':context-studio';
+export const LAB_TAB = ':prompt-lab';
+export const SETTINGS_TAB = ':settings';
+export const TOOL_TITLES = {
+  [GRAPH_TAB]: 'Graph',
+  [STUDIO_TAB]: 'Context studio',
+  [LAB_TAB]: 'Prompt lab',
+  [SETTINGS_TAB]: 'Settings',
+};
+export type ToolTab = keyof typeof TOOL_TITLES;
+export const isToolTab = (tab: string): tab is ToolTab => Object.hasOwn(TOOL_TITLES, tab);
+export type GraphDepth = 0 | 1 | 2;

@@ -64,6 +64,8 @@ export function installApplicationMenu(sendCommand: MenuCommandSender): Menu {
       item('Toggle reading view', 'view:toggle-reading', sendCommand, 'CmdOrCtrl+E'),
       item('Split pane', 'view:split', sendCommand, 'CmdOrCtrl+\\'),
       item('Graph view', 'view:graph', sendCommand, 'CmdOrCtrl+G'),
+      item('Context Studio', 'view:context-studio', sendCommand),
+      item('Prompt Lab', 'view:prompt-lab', sendCommand),
       { type: 'separator' },
       item('Zoom in', 'view:zoom-in', sendCommand, 'CmdOrCtrl+Plus'),
       item('Zoom out', 'view:zoom-out', sendCommand, 'CmdOrCtrl+-'),

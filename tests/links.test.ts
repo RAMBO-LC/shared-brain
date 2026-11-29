@@ -215,6 +215,18 @@ describe('link graphs and backlinks', () => {
     expect(graph.unresolved).toContainEqual({ from: 'notes/a.md', target: 'missing' });
   });
 
+  it('counts Markdown body words and preserves the role on an existing graph edge', () => {
+    const source = 'notes/owned.md';
+    const role = 'roles/reviewer/reviewer.md';
+    const graph = buildLinkGraph({
+      markdownPaths: [source, role],
+      contents: new Map([[source, '---\ntitle: Do not count this\n---\nFollow [[reviewer]].'], [role, '# Reviewer']]),
+      relationships: [{ from: source, to: role, target: 'reviewer', embed: false, roleId: 'reviewer' }],
+    });
+    expect(graph.nodes.find(node => node.path === source)?.contextWords).toBe(2);
+    expect(graph.edges).toEqual([{ from: source, to: role, target: 'reviewer', embed: false, roleId: 'reviewer' }]);
+  });
+
   it('computes incoming links and outgoing unresolved targets', () => {
     const backlinks = incomingLinks('notes/a.md', [...contents.keys()], contents, paths);
     expect(backlinks.map((entry) => entry.from).sort()).toEqual(['notes/b.md', 'notes/c.md']);

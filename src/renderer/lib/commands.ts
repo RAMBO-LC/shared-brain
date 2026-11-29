@@ -2,6 +2,7 @@ import { openSearchPanel } from '@codemirror/search';
 import { basename, noteTitle } from '@shared/paths';
 import type { EditorView } from '@codemirror/view';
 import { activePane, activePathOf, useStore } from '../store/useStore';
+import { LAB_TAB, STUDIO_TAB } from '../store/types';
 import { getEditorView } from './editorBridge';
 import { applyFormat, type FormatCommand } from './format';
 
@@ -261,16 +262,15 @@ export const commands: Command[] = [
     label: 'Open graph view',
     category: 'View',
     hotkey: 'Ctrl+G',
-    run: () => store().setGraphOpen(true),
+    run: () => store().openGraph(),
   },
+  { id: 'view:context-studio', label: 'Open Context Studio', category: 'View', run: () => store().openToolTab(STUDIO_TAB) },
+  { id: 'view:prompt-lab', label: 'Open Prompt Lab', category: 'View', run: () => store().openToolTab(LAB_TAB) },
   {
     id: 'view:graph-local',
-    label: 'Toggle local graph',
+    label: 'Open graph around current note',
     category: 'View',
-    run: () => {
-      store().setGraphOpen(true);
-      store().setGraphLocal(!store().ui.graphLocal);
-    },
+    run: () => store().openGraph({ local: true }),
   },
   {
     id: 'view:zoom-in',

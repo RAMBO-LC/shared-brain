@@ -13,10 +13,10 @@
     monospace;
 
   --base-font-size: 16px;
-  --font-ui-size: calc(var(--base-font-size) * 0.875);
-  --font-small: calc(var(--base-font-size) * 0.78125);
-  --font-tiny: calc(var(--base-font-size) * 0.6875);
-  --font-note: calc(var(--base-font-size) * 1.0625);
+  --font-ui-size: calc(var(--base-font-size) * 0.96875);
+  --font-small: calc(var(--base-font-size) * 0.875);
+  --font-tiny: calc(var(--base-font-size) * 0.78125);
+  --font-note: calc(var(--base-font-size) * 1.125);
   --font-code: calc(var(--base-font-size) * 0.90625);
 
   /* Blue-gray neutrals for the reading and compose surfaces. */
@@ -73,8 +73,8 @@
   --ring: 0 0 0 2px var(--background-primary), 0 0 0 4px color-mix(in srgb, var(--accent) 55%, transparent);
 
   --titlebar-height: 43px;
-  --statusbar-height: 22px;
-  --tabbar-height: 32px;
+  --statusbar-height: 30px;
+  --tabbar-height: 40px;
   --ribbon-width: 44px;
   --scrollbar-thumb: rgba(38, 39, 46, 0.18);
   --scrollbar-thumb-hover: rgba(38, 39, 46, 0.3);

@@ -1,3 +1,5 @@
+import { parseFrontmatter } from './frontmatter';
+import type { GraphNode, LinkEdge } from './types';
 import {
   basename,
   dirname,
@@ -316,21 +318,12 @@ export interface LinkGraphInput {
   contents: Map<string, string>;
   allPaths?: string[];
   aliases?: Record<string, string[]>;
-  relationships?: LinkGraphEdge[];
-}
-
-export interface LinkGraphEdge {
-  from: string;
-  target: string;
-  to: string | null;
-  embed: boolean;
-  alias?: string;
-  heading?: string;
+  relationships?: LinkEdge[];
 }
 
 export interface LinkGraphResult {
-  nodes: Array<{ path: string; title: string; linkCount: number }>;
-  edges: LinkGraphEdge[];
+  nodes: GraphNode[];
+  edges: LinkEdge[];
   unresolved: Array<{ from: string; target: string }>;
 }
 
@@ -338,7 +331,7 @@ export function buildLinkGraph(input: LinkGraphInput): LinkGraphResult {
   const allPaths = input.allPaths ?? input.markdownPaths;
   const index = buildFileIndex(allPaths, input.aliases ?? {});
   const markdownSet = new Set(input.markdownPaths);
-  const edges: LinkGraphEdge[] = [];
+  const edges: LinkEdge[] = [];
   const unresolved: Array<{ from: string; target: string }> = [];
 
   for (const from of input.markdownPaths) {
@@ -380,10 +373,16 @@ export function buildLinkGraph(input: LinkGraphInput): LinkGraphResult {
     }
   }
 
-  const linked = new Set(edges.map(edge => edge.from + '\0' + edge.to));
+  const linked = new Map(edges.map(edge => [edge.from + '\0' + edge.to, edge]));
   for (const edge of input.relationships ?? []) {
-    if (edge.to && markdownSet.has(edge.from) && markdownSet.has(edge.to) && !linked.has(edge.from + '\0' + edge.to)) {
+    if (!edge.to || !markdownSet.has(edge.from) || !markdownSet.has(edge.to)) continue;
+    const key = edge.from + '\0' + edge.to;
+    const existing = linked.get(key);
+    if (existing) {
+      if (edge.roleId) existing.roleId = edge.roleId;
+    } else {
       edges.push(edge);
+      linked.set(key, edge);
     }
   }
 
@@ -398,6 +397,7 @@ export function buildLinkGraph(input: LinkGraphInput): LinkGraphResult {
       path,
       title: noteTitle(path),
       linkCount: counts.get(path) ?? 0,
+      contextWords: parseFrontmatter(input.contents.get(path) ?? '').body.replace(/<!--[\s\S]*?-->/g, '').match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)?.length ?? 0,
     })),
     edges,
     unresolved,

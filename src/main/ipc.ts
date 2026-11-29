@@ -285,7 +285,7 @@ export function registerIpc(context: IpcContext): { dispose: () => Promise<void>
     const request = requireObject(input, 'context');
     const role = requireString(request.role, 'role', 100);
     const task = requireString(request.task, 'prompt', 20000);
-    const packet = { role, task, budget: request.budget, previous: request.previous, rate: request.rate } as BrainRequest;
+    const packet = { role, task, budget: request.budget, previous: request.previous, rate: request.rate, retrieval: request.retrieval } as BrainRequest;
     return buildPacket(requireVault().root, packet, path.join(resources, 'scripts', 'compress_prose.py'));
   });
   handle(IPC.brainExplain, async (input) => explainPacket(

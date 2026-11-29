@@ -15,11 +15,9 @@ import { IconButton } from './components/ui/IconButton';
 import { Pane } from './components/workspace/Pane';
 import { QuickSwitcher } from './components/overlays/QuickSwitcher';
 import { CommandPalette } from './components/overlays/CommandPalette';
-import { SettingsModal } from './components/overlays/SettingsModal';
-import { GraphView } from './components/overlays/GraphView';
 import { VaultPicker } from './components/overlays/VaultPicker';
 import { Dialogs } from './components/overlays/Dialogs';
-import { BrainStudio, type BrainPage } from './components/overlays/BrainStudio';
+import { isToolTab } from './store/types';
 import { Toasts } from './components/overlays/Toasts';
 
 function LoadingScreen() {
@@ -85,7 +83,6 @@ function subscribeToViewport(notify: () => void) {
 function WorkspaceShell() {
   const compact = useSyncExternalStore(subscribeToViewport, () => window.matchMedia(compactQuery).matches);
   const [drawer, setDrawer] = useState<'left' | 'right' | null>(null);
-  const [brainPage, setBrainPage] = useState<BrainPage | null>(null);
   const panes = useStore((state) => state.workspace.panes);
   const activePaneId = useStore((state) => state.workspace.activePaneId);
   const horizontal = useStore((state) => state.workspace.splitDirection === 'horizontal');
@@ -102,7 +99,9 @@ function WorkspaceShell() {
     if (compact && searchNonce) setDrawer('left');
   }, [searchNonce, compact]);
   const showLeft = compact ? drawer === 'left' : leftOpen;
-  const showRight = compact ? drawer === 'right' : rightOpen;
+  const tab = panes.find(pane => pane.id === activePaneId)?.activeTab;
+  const noteTools = !tab || !isToolTab(tab);
+  const showRight = noteTools && (compact ? drawer === 'right' : rightOpen);
   function toggleSidebar(side: 'left' | 'right') {
     if (compact) setDrawer(current => current === side ? null : side);
     else if (side === 'left') setLeftOpen(!leftOpen);
@@ -111,10 +110,10 @@ function WorkspaceShell() {
 
   return (
     <div className="app">
-      <TitleBar leftOpen={showLeft} rightOpen={showRight} onToggleSidebar={toggleSidebar} />
+      <TitleBar leftOpen={showLeft} rightOpen={showRight} rightAvailable={noteTools} onToggleSidebar={toggleSidebar} />
       <div className={clsx('app-body', compact && 'is-compact')}>
-        <Ribbon onOpenBrain={setBrainPage} />
-        {compact && drawer ? <button type="button" className="sidebar-backdrop" aria-label="Dismiss sidebar" onClick={() => setDrawer(null)} /> : null}
+        <Ribbon />
+        {compact && (showLeft || showRight) ? <button type="button" className="sidebar-backdrop" aria-label="Dismiss sidebar" onClick={() => setDrawer(null)} /> : null}
         {showLeft ? (
           <Sidebar side="left" onClose={() => toggleSidebar('left')} />
         ) : !compact && (
@@ -143,14 +142,14 @@ function WorkspaceShell() {
         </main>
         {showRight ? (
           <Sidebar side="right" onClose={() => toggleSidebar('right')} />
-        ) : !compact && (
+        ) : !compact && noteTools && (
           <div className="sidebar-collapsed sidebar-collapsed-right">
             <IconButton label="Show right sidebar" onClick={() => setRightOpen(true)}>
               <PanelRight size={18} />
             </IconButton>
           </div>
         )}
-        {!compact && rightOpen && (
+        {!compact && showRight && (
           <Resizer
             side="right"
             width={rightWidth}
@@ -162,9 +161,6 @@ function WorkspaceShell() {
 
       <QuickSwitcher />
       <CommandPalette />
-      <SettingsModal />
-      <GraphView />
-      <BrainStudio page={brainPage} onPage={setBrainPage} onClose={() => setBrainPage(null)} />
       <Dialogs />
       <Toasts />
     </div>

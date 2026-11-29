@@ -15,6 +15,9 @@ import type {
 } from '@shared/types';
 import {
   defaultWorkspace,
+  GRAPH_TAB,
+  isToolTab,
+  SETTINGS_TAB,
   emptyLinks,
   emptyTree,
   type AppStore,
@@ -56,10 +59,8 @@ const DEFAULT_SETTINGS: SettingsBundle = {
 const INITIAL_UI: UIState = {
   paletteOpen: false,
   quickOpenOpen: false,
-  settingsOpen: false,
   settingsSection: 'editor',
-  graphOpen: false,
-  graphLocal: false,
+  graphScopes: {},
   focusSearchNonce: 0,
   closePrompt: null,
   deleteTarget: null,
@@ -104,7 +105,8 @@ export function activePane(state: Pick<AppStore, 'workspace'>) {
 }
 
 export function activePathOf(state: AppStore): string | null {
-  return activePane(state)?.activeTab ?? null;
+  const tab = activePane(state)?.activeTab;
+  return tab && !isToolTab(tab) ? tab : null;
 }
 
 function isUnder(path: string, root: string): boolean {
@@ -361,7 +363,7 @@ export const useStore = create<AppStore>()(
       const workspace = normalizeWorkspace(data.workspace);
 
       workspace.panes = workspace.panes.map((pane) => {
-        const tabs = pane.tabs.filter((tab) => existing.has(tab) && isMarkdownPath(tab));
+        const tabs = pane.tabs.filter((tab) => isToolTab(tab) || (existing.has(tab) && isMarkdownPath(tab)));
         return {
           ...pane,
           tabs,
@@ -382,7 +384,7 @@ export const useStore = create<AppStore>()(
 
       const uniqueTabs = [...new Set(workspace.panes.flatMap((pane) => pane.tabs))];
       const reads = await Promise.all(
-        uniqueTabs.map(async (tab) => ({ tab, result: await api.readFile(tab) })),
+        uniqueTabs.filter(tab => !isToolTab(tab)).map(async (tab) => ({ tab, result: await api.readFile(tab) })),
       );
 
       const buffers: Record<string, NoteBuffer> = {};
@@ -427,6 +429,7 @@ export const useStore = create<AppStore>()(
         state.workspace = workspace;
         state.buffers = buffers;
         state.histories = histories;
+        state.ui.graphScopes = {};
         state.lastVaultId = data.vault.id;
         state.bootError = null;
       });
@@ -501,6 +504,10 @@ export const useStore = create<AppStore>()(
     },
 
     activateTab: async (paneId, path) => {
+      if (isToolTab(path)) {
+        get().openToolTab(path, { paneId, skipHistory: true });
+        return;
+      }
       set((draft) => {
         const pane = draft.workspace.panes.find((candidate) => candidate.id === paneId);
         if (!pane || !pane.tabs.includes(path)) return;
@@ -526,6 +533,7 @@ export const useStore = create<AppStore>()(
         const pane = draft.workspace.panes.find((candidate) => candidate.id === paneId);
         if (!pane) return;
         const index = pane.tabs.indexOf(path);
+        if (path === GRAPH_TAB) delete draft.ui.graphScopes[paneId];
         pane.tabs = pane.tabs.filter((tab) => tab !== path);
         if (pane.activeTab === path) {
           pane.activeTab = pane.tabs[Math.min(Math.max(index, 0), pane.tabs.length - 1)] ?? null;
@@ -578,7 +586,8 @@ export const useStore = create<AppStore>()(
         draft.workspace.splitDirection = direction;
         draft.histories[id] = { stack: [], index: -1 };
       });
-      await get().openNote(path, { paneId: id, newTab: true, skipHistory: true });
+      if (isToolTab(path)) get().openToolTab(path, { paneId: id, skipHistory: true });
+      else await get().openNote(path, { paneId: id, newTab: true, skipHistory: true });
     },
 
     toggleSplit: () => {
@@ -619,6 +628,7 @@ export const useStore = create<AppStore>()(
           draft.workspace.activePaneId = draft.workspace.panes[0]!.id;
         }
         delete draft.histories[paneId];
+        delete draft.ui.graphScopes[paneId];
         if (!pane) return;
         for (const tab of pane.tabs) {
           const stillOpen = draft.workspace.panes.some((candidate) => candidate.tabs.includes(tab));
@@ -1098,7 +1108,8 @@ export const useStore = create<AppStore>()(
         const target = draft.histories[paneId];
         if (target) target.index = nextIndex;
       });
-      await get().openNote(path, { paneId, skipHistory: true });
+      if (isToolTab(path)) get().openToolTab(path, { paneId, skipHistory: true });
+      else await get().openNote(path, { paneId, skipHistory: true });
     },
 
     goForward: async () => {
@@ -1112,7 +1123,8 @@ export const useStore = create<AppStore>()(
         const target = draft.histories[paneId];
         if (target) target.index = nextIndex;
       });
-      await get().openNote(path, { paneId, skipHistory: true });
+      if (isToolTab(path)) get().openToolTab(path, { paneId, skipHistory: true });
+      else await get().openNote(path, { paneId, skipHistory: true });
     },
 
     persistWorkspace: async (immediate = false) => {
@@ -1275,22 +1287,45 @@ export const useStore = create<AppStore>()(
     },
 
     setSettingsOpen: (open, section) => {
-      set((draft) => {
-        draft.ui.settingsOpen = open;
-        if (section) draft.ui.settingsSection = section;
+      if (!open) {
+        const pane = get().workspace.panes.find(item => item.tabs.includes(SETTINGS_TAB));
+        if (pane) void get().closeTab(pane.id, SETTINGS_TAB);
+        return;
+      }
+      if (section) set(draft => { draft.ui.settingsSection = section; });
+      get().openToolTab(SETTINGS_TAB);
+    },
+
+    openGraph: options => get().openToolTab(GRAPH_TAB, options),
+
+    openToolTab: (tab, { paneId, local, skipHistory } = {}) => {
+      set(draft => {
+        if (!draft.vault) return;
+        const currentPane = activePane(draft);
+        const pane = paneId
+          ? draft.workspace.panes.find(item => item.id === paneId)
+          : currentPane?.tabs.includes(tab) ? currentPane
+            : draft.workspace.panes.find(item => item.tabs.includes(tab)) ?? currentPane;
+        if (!pane) return;
+        if (tab === GRAPH_TAB) {
+          const currentTab = currentPane?.activeTab;
+          const note = currentTab && !isToolTab(currentTab) ? currentTab : null;
+          const fallback = pane.tabs.slice().reverse().find(path => !isToolTab(path)) ?? null;
+          const scope = draft.ui.graphScopes[pane.id];
+          if (local || !scope) {
+            const path = note ?? scope?.path ?? fallback;
+            draft.ui.graphScopes[pane.id] = { path, depth: local && path ? 1 : scope?.depth ?? 0 };
+          }
+        }
+        if (!pane.tabs.includes(tab)) pane.tabs.push(tab);
+        pane.activeTab = tab;
+        draft.workspace.activePaneId = pane.id;
+        if (!skipHistory) pushHistory(draft, pane.id, tab);
       });
     },
 
-    setGraphOpen: (open) => {
-      set((draft) => {
-        draft.ui.graphOpen = open;
-      });
-    },
-
-    setGraphLocal: (local) => {
-      set((draft) => {
-        draft.ui.graphLocal = local;
-      });
+    setGraphScope: (paneId, path, depth) => {
+      set(draft => { draft.ui.graphScopes[paneId] = { path, depth }; });
     },
 
     pushToast: (toast) => {

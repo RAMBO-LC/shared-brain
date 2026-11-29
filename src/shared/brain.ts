@@ -5,11 +5,19 @@ export interface BrainManifest {
   role: string;
   passages: { id: string; revision: string; digest: string; rate?: BrainRate }[];
 }
+export interface BrainRetrieval {
+  ranking: 'balanced' | 'task' | 'role';
+  linkDepth: 0 | 1 | 2;
+  maxPassages: number;
+  includeSources: boolean;
+  includeHandoffs: boolean;
+}
 export interface BrainRequest {
   role: string;
   task: string;
   budget?: number;
   previous?: BrainManifest;
+  retrieval?: BrainRetrieval;
   rate?: BrainRate;
 }
 export interface BrainIssue { id: string; message: string }
@@ -48,5 +56,8 @@ export interface BrainExplanationInput {
   modelSaved: number;
   packetBytes: number;
   sources: string[];
+  temperature?: number;
+  topP?: number;
+  maxOutputTokens?: number;
 }
 export interface BrainExplanation { model: string; summary: string }

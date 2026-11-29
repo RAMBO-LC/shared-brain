@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Eye, Link2, PenLine } from 'lucide-react';
+import { Eye, Link2, Minus, PenLine, Plus } from 'lucide-react';
 import clsx from 'clsx';
 import { activePathOf, useStore } from '../../store/useStore';
 import { formatCount, textStats } from '../../lib/stats';
@@ -14,6 +14,7 @@ export function StatusBar() {
   );
   const edges = useStore((state) => state.links.edges);
   const zoom = useStore((state) => state.settings.app.zoom);
+  const updateAppSettings = useStore(state => state.updateAppSettings);
   const toggleReadingView = useStore((state) => state.toggleReadingView);
 
   const stats = useMemo(() => textStats(buffer?.content ?? ''), [buffer?.content]);
@@ -34,12 +35,12 @@ export function StatusBar() {
   return (
     <footer className="status-bar">
       <div className="status-group">
-        <span
+        {buffer && <span
           className="status-item"
           title={`${formatCount(stats.characters)} characters · ${stats.readingMinutes} min read`}
         >
           {formatCount(stats.words)} words
-        </span>
+        </span>}
         {buffer?.cursor && (
           <span className="status-item" title="Cursor position">
             Ln {buffer.cursor.line + 1}, Col {buffer.cursor.ch + 1}
@@ -69,15 +70,18 @@ export function StatusBar() {
             {viewMode === 'reading' ? <Eye size={11} /> : <PenLine size={11} />}
           </button>
         )}
-        <span className={clsx('status-item', 'save-state', buffer?.dirty && 'is-dirty', buffer?.conflict && 'is-conflict')}>
+        {buffer && <span className={clsx('status-item', 'save-state', buffer?.dirty && 'is-dirty', buffer?.conflict && 'is-conflict')}>
           <span className={clsx('status-dot', dotClass)} />
           {state}
-        </span>
-        {zoom !== 1 && (
-          <span className="status-item" title="Interface zoom">
-            {Math.round(zoom * 100)}%
-          </span>
-        )}
+        </span>}
+        <div className="status-zoom" role="group" aria-label="Interface zoom">
+          <button type="button" className="status-button" aria-label="Zoom interface out" title="Zoom out"
+            disabled={zoom <= 0.5} onClick={() => void updateAppSettings({ zoom: Math.max(0.5, Number((zoom - 0.1).toFixed(2))) })}><Minus size={14} /></button>
+          <button type="button" className="status-button status-zoom-value" aria-label={`Interface zoom ${Math.round(zoom * 100)}%, reset to 100%`}
+            title="Reset zoom to 100%" onClick={() => void updateAppSettings({ zoom: 1 })}>{Math.round(zoom * 100)}%</button>
+          <button type="button" className="status-button" aria-label="Zoom interface in" title="Zoom in"
+            disabled={zoom >= 2} onClick={() => void updateAppSettings({ zoom: Math.min(2, Number((zoom + 0.1).toFixed(2))) })}><Plus size={14} /></button>
+        </div>
       </div>
     </footer>
   );

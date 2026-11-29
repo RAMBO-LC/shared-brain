@@ -8,29 +8,30 @@ import {
   Settings,
 } from 'lucide-react';
 import { useStore } from '../../store/useStore';
-import type { BrainPage } from '../overlays/BrainStudio';
+import { LAB_TAB, STUDIO_TAB } from '../../store/types';
 import { IconButton } from '../ui/IconButton';
 
-export function Ribbon({ onOpenBrain }: { onOpenBrain: (page: BrainPage) => void }) {
+export function Ribbon() {
+  const openToolTab = useStore(state => state.openToolTab);
   const focusSearch = useStore((state) => state.focusSearch);
-  const setGraphOpen = useStore((state) => state.setGraphOpen);
+  const openGraph = useStore((state) => state.openGraph);
   const openDailyNote = useStore((state) => state.openDailyNote);
   const setSettingsOpen = useStore((state) => state.setSettingsOpen);
   const showPicker = useStore((state) => state.showPicker);
 
   return (
     <nav className="ribbon" aria-label="Ribbon">
-      <IconButton label="Context studio" onClick={() => onOpenBrain('studio')}>
+      <IconButton label="Context studio" onClick={() => openToolTab(STUDIO_TAB)}>
         <Layers3 size={18} />
       </IconButton>
-      <IconButton label="Prompt lab" onClick={() => onOpenBrain('lab')}>
+      <IconButton label="Prompt lab" onClick={() => openToolTab(LAB_TAB)}>
         <FlaskConical size={18} />
       </IconButton>
       <span className="ribbon-spacer" />
       <IconButton label="Search vault (Ctrl+Shift+F)" onClick={() => focusSearch()}>
         <Search size={18} />
       </IconButton>
-      <IconButton label="Graph view (Ctrl+G)" onClick={() => setGraphOpen(true)}>
+      <IconButton label="Graph view (Ctrl+G)" onClick={() => openGraph()}>
         <Network size={18} />
       </IconButton>
       <IconButton label="Today's daily note" onClick={() => void openDailyNote()}>

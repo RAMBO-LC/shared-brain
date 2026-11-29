@@ -34,7 +34,15 @@ function runPython(script, input, model) {
 }
 
 export async function explainPacket(input, script) {
-  const { included, reused, trimmedBytes, modelSaved, packetBytes, sources } = input;
+  const {
+    included, reused, trimmedBytes, modelSaved, packetBytes, sources,
+    temperature = 0, topP = 0.9, maxOutputTokens = 100,
+  } = input;
+  if (!Number.isFinite(temperature) || temperature < 0 || temperature > 1.5 ||
+      !Number.isFinite(topP) || topP < 0.1 || topP > 1 ||
+      !Number.isInteger(maxOutputTokens) || maxOutputTokens < 32 || maxOutputTokens > 256) {
+    throw new VaultError('Choose valid temperature, top-p and output token settings.');
+  }
   const measures = [included, reused, trimmedBytes, modelSaved, packetBytes];
   if (measures.some(value => !Number.isSafeInteger(value) || value < 0 || value > 1000000) ||
       !Array.isArray(sources) || sources.length > 8 || sources.some(item => typeof item !== 'string' || item.length > 200)) {
@@ -43,6 +51,7 @@ export async function explainPacket(input, script) {
   const summary = await runPython(script, {
     newPassages: included, reusedPassages: reused, exactPromptBytesRemoved: trimmedBytes,
     linguaBytesRemovedFromPassages: modelSaved, preparedPacketBytes: packetBytes, sources,
+    temperature, topP, maxOutputTokens,
   }, 'Qwen');
   if (typeof summary !== 'string' || !summary.trim() || summary.length > 3000) {
     throw new VaultError('Qwen returned an empty or invalid explanation.');
@@ -142,7 +151,8 @@ export function brainRelationships(contents) {
       const to = profiles.get(id);
       if (!to || to === note.path || seen.has(to)) continue;
       seen.add(to);
-      edges.push({ from: note.path, target: id, to, alias, embed: false });
+      const member = note.kind !== 'role' && note.kind !== 'team';
+      edges.push({ from: note.path, target: id, to, alias, embed: false, ...(member ? { roleId: id } : {}) });
     }
   }
   return edges;

@@ -13,8 +13,8 @@ import {
 import { useStore } from '../../store/useStore';
 import { IconButton } from '../ui/IconButton';
 
-export function TitleBar({ leftOpen, rightOpen, onToggleSidebar }: {
-  leftOpen: boolean; rightOpen: boolean; onToggleSidebar: (side: 'left' | 'right') => void;
+export function TitleBar({ leftOpen, rightOpen, rightAvailable, onToggleSidebar }: {
+  leftOpen: boolean; rightOpen: boolean; rightAvailable: boolean; onToggleSidebar: (side: 'left' | 'right') => void;
 }) {
   const activePaneId = useStore((state) => state.workspace.activePaneId);
   const history = useStore((state) => state.histories[activePaneId]);
@@ -24,7 +24,7 @@ export function TitleBar({ leftOpen, rightOpen, onToggleSidebar }: {
   const createNote = useStore((state) => state.createNote);
   const goBack = useStore((state) => state.goBack);
   const goForward = useStore((state) => state.goForward);
-  const setGraphOpen = useStore((state) => state.setGraphOpen);
+  const openGraph = useStore((state) => state.openGraph);
   const setSettingsOpen = useStore((state) => state.setSettingsOpen);
   const updateAppearance = useStore((state) => state.updateAppearance);
 
@@ -77,14 +77,14 @@ export function TitleBar({ leftOpen, rightOpen, onToggleSidebar }: {
         >
           <PanelLeft size={16} />
         </IconButton>
-        <IconButton
+        {rightAvailable && <IconButton
           label="Toggle right sidebar"
           active={rightOpen}
           onClick={() => onToggleSidebar('right')}
         >
           <PanelRight size={16} />
-        </IconButton>
-        <IconButton label="Graph view (Ctrl+G)" onClick={() => setGraphOpen(true)}>
+        </IconButton>}
+        <IconButton label="Graph view (Ctrl+G)" onClick={() => openGraph()}>
           <Network size={16} />
         </IconButton>
         <IconButton

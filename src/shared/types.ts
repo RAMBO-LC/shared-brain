@@ -108,12 +108,14 @@ export interface LinkEdge {
   embed: boolean;
   alias?: string;
   heading?: string;
+  roleId?: string;
 }
 
 export interface GraphNode {
   path: string;
   title: string;
   linkCount: number;
+  contextWords: number;
 }
 
 export interface LinkGraph {

@@ -103,10 +103,19 @@ export function lintVault({ notes, issues }, today = new Date().toISOString().sl
   return result;
 }
 
-export function compileContext(notes, { role, task, budget = defaultBudget, previous, vault = 'local', rate, modelText = new Map() }, today = new Date().toISOString().slice(0, 10)) {
+export function compileContext(notes, { role, task, budget = defaultBudget, previous, vault = 'local', rate, retrieval, modelText = new Map() }, today = new Date().toISOString().slice(0, 10)) {
   if (rate !== undefined && ![0.5, 0.65, 0.8].includes(rate)) throw new VaultError('Choose a supported compression rate.');
   if (typeof task !== 'string' || !task.trim() || bytes(task) > 20000) throw new VaultError('Enter a task of up to 20000 UTF-8 bytes.');
   if (!Number.isInteger(budget) || budget < 1000 || budget > 50000) throw new VaultError('Budget must be an integer from 1000 to 50000 bytes.');
+  const options = retrieval === undefined
+    ? { ranking: 'balanced', linkDepth: 1, maxPassages: Infinity, includeSources: true, includeHandoffs: true }
+    : retrieval;
+  if (!options || !['balanced', 'task', 'role'].includes(options.ranking) ||
+      ![0, 1, 2].includes(options.linkDepth) ||
+      (retrieval !== undefined && (!Number.isInteger(options.maxPassages) || options.maxPassages < 1 || options.maxPassages > 100)) ||
+      typeof options.includeSources !== 'boolean' || typeof options.includeHandoffs !== 'boolean') {
+    throw new VaultError('Choose valid retrieval settings.');
+  }
   const active = currentNotes(notes, today);
   const index = new Map(active.map(note => [note.id, note]));
   const selectedRole = index.get(role);
@@ -118,7 +127,8 @@ export function compileContext(notes, { role, task, budget = defaultBudget, prev
     (!part.roles.length || part.roles.some(id => roleIds.has(id)))) : [];
   const visible = active.filter(note => {
     if (note.kind === 'role' || note.kind === 'team') return false;
-    if (note.kind === 'handoff') return note.to === role;
+    if (note.kind === 'handoff') return options.includeHandoffs && note.to === role;
+    if (note.kind === 'source' && !options.includeSources) return false;
     return !note.owner || index.get(note.owner)?.kind === 'role' &&
       (roleIds.has(note.owner) || note.share === 'team' || note.roles.some(id => roleIds.has(id)));
   });
@@ -166,7 +176,30 @@ export function compileContext(notes, { role, task, budget = defaultBudget, prev
       candidates.push({ note, part, matches, score, scoped });
     }
   }
-  const neighbors = new Set(visible.filter(note => matchedNotes.has(note.id)).flatMap(note => linksFor(note)));
+  const neighbors = new Set();
+  const adjacency = new Map(visible.map(note => [note.id, new Set()]));
+  if (options.linkDepth) {
+    for (const note of visible) {
+      for (const id of linksFor(note)) {
+        if (!adjacency.has(id)) continue;
+        adjacency.get(note.id).add(id);
+        adjacency.get(id).add(note.id);
+      }
+    }
+    const visited = new Set(matchedNotes);
+    let frontier = [...matchedNotes];
+    for (let hop = 0; hop < options.linkDepth && frontier.length; hop += 1) {
+      const next = [];
+      for (const id of frontier) {
+        for (const neighbor of adjacency.get(id)) {
+          neighbors.add(neighbor);
+          if (!visited.has(neighbor)) next.push(neighbor);
+          visited.add(neighbor);
+        }
+      }
+      frontier = next;
+    }
+  }
   const ranked = candidates.flatMap(item => {
     const { note, matches, scoped } = item;
     const fromProfile = profileLinks.has(note.id);
@@ -174,7 +207,7 @@ export function compileContext(notes, { role, task, budget = defaultBudget, prev
     const pinned = fromProfile || fromTeam;
     const inFolder = roleIds.has(note.owner);
     const incoming = note.kind === 'handoff';
-    const linked = neighbors.has(note.id) || linksFor(note).some(id => matchedNotes.has(id));
+    const linked = neighbors.has(note.id);
     if (!matches.length && !pinned && !incoming && !linked) return [];
     if (note.kind === 'source' && !matches.length && !pinned) return [];
     const reasons = [
@@ -187,7 +220,10 @@ export function compileContext(notes, { role, task, budget = defaultBudget, prev
       scoped && 'Tagged for this role',
       linked && 'Linked to a task match',
     ].filter(Boolean);
-    const score = item.score + (pinned ? 3 : 0) + (incoming ? 4 : 0) + (scoped || inFolder ? 2 : 0) + (linked ? 0.5 : 0);
+    const affinity = (pinned ? 3 : 0) + (scoped || inFolder ? 2 : 0);
+    const wordWeight = options.ranking === 'task' ? 1.65 : 1;
+    const roleWeight = options.ranking === 'role' ? 1.8 : 1;
+    const score = item.score * wordWeight + affinity * roleWeight + (incoming ? 4 : 0) + (linked ? 0.5 : 0);
     return [{ ...item, score, reasons }];
   }).sort((a, b) => b.score - a.score || compare(a.note.id, b.note.id) || compare(a.part.heading, b.part.heading));
 
@@ -208,6 +244,7 @@ export function compileContext(notes, { role, task, budget = defaultBudget, prev
   const compressible = [];
   const literalBlocks = new Set(promptParts(task).filter(block => block.eligible).map(block => block.text));
   let modelSaved = 0;
+  let newMemories = 0;
   const choices = [
     ...chain.flatMap(profile => sections(profile.body).map(part => ({
       note: profile,
@@ -219,9 +256,9 @@ export function compileContext(notes, { role, task, budget = defaultBudget, prev
       part,
       reasons: [part.roles.length ? 'Role guidance from team map' : 'Shared team role map'],
     })),
-    ...ranked,
+    ...ranked.map(item => ({ ...item, memory: true })),
   ];
-  for (const { note, part, reasons } of choices) {
+  for (const { note, part, reasons, memory } of choices) {
     const heading = part.heading || note.title;
     const digest = passageDigest(note, part);
     const eligible = note.kind === 'note' && note.compress ? compressibleProse(part) : null;
@@ -244,6 +281,10 @@ export function compileContext(notes, { role, task, budget = defaultBudget, prev
       skipped.push({ ...citation, reason: 'Duplicate passage' });
       continue;
     }
+    if (memory && newMemories >= options.maxPassages) {
+      skipped.push({ ...citation, reason: 'Reached passage limit' });
+      continue;
+    }
     const nextEvidence = { path: note.path, text: part.text };
     const nextPrompt = useModel ? prompt : compressPrompt(task, [...evidence, nextEvidence]);
     if (prose && !useModel) compressible.push({ digest, text: prose });
@@ -252,6 +293,7 @@ export function compileContext(notes, { role, task, budget = defaultBudget, prev
       continue;
     }
     blocks.push(block);
+    if (memory) newMemories += 1;
     if (!useModel) evidence.push(nextEvidence);
     else modelSaved += bytes(part.text) - bytes(content);
     prompt = nextPrompt;

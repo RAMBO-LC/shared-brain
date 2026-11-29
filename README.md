@@ -13,7 +13,7 @@ npm run dev
 
 1. Select **Open demo vault**.
 2. Open **Context studio** from the layers icon in the left ribbon.
-3. Choose **Reviewer**, select **Try an invitation review**, and compile the context.
+3. Choose **Reviewer**, select **Try an invitation review**, and compile the context. Use the status bar zoom buttons to adjust the workspace.
 4. Inspect the citations, then copy the packet into your coding agent. Once the agent has the packet, mark it as present in the current conversation and compile a follow-up to see which passages are reused. Use **Start fresh** after switching conversations or after your agent compacts its history.
 
 For your own project, open a vault folder and add roles from Context studio. Use the regular editor for Markdown notes and decisions. The studio can create a handoff between two roles. The vault graph shows role inheritance, tagged memories, and handoff participants alongside ordinary note links. You can version the vault with Git alongside your code or in a dedicated team repository. Workspaces and model data stay local. Collaboration in this version uses your existing Git workflow.
@@ -55,7 +55,7 @@ Role-folder notes are eligible for their owner and roles that inherit from the o
 | `supersedes` | IDs of older notes that this note replaces, including earlier notes in their replacement chain. |
 | `compress` | Set to `true` on a regular note to allow optional lossy prose compression. |
 
-Use short headings and links such as `[[invite-contract]]`, `[[roles/reviewer/project-context]]`, or `[[./responsibilities]]` inside the role folder. The compiler indexes regular Markdown files in role subfolders. The role ID is the profile name; supporting note IDs are their vault paths without `.md`. The graph shows team-map, role-folder, inheritance, and handoff connections. Drag nodes to rearrange them, drag the canvas to pan, and scroll to zoom.
+Use short headings and links such as `[[invite-contract]]`, `[[roles/reviewer/project-context]]`, or `[[./responsibilities]]` inside the role folder. The compiler indexes regular Markdown files in role subfolders. The role ID is the profile name; supporting note IDs are their vault paths without `.md`. Open **Graph** from the ribbon or with `Ctrl/Cmd+G`. The graph lives in the workspace tab strip and can stay open beside a note in a split pane. Role colors follow the profile and its related notes. A split ring marks notes related to multiple roles. Label contrast reflects the word count of the Markdown body. Search for a note, filter by role, or use the graph inspector to explore direct links and two-hop neighborhoods. Drag nodes to rearrange them, drag the canvas to pan, and scroll to zoom.
 
 ## Use it from an agent
 
@@ -93,7 +93,19 @@ On Windows set `SHARED_BRAIN_PYTHON` to the absolute path of `.venv\Scripts\pyth
 
 ### Prompt lab
 
-Open **Prompt lab** from the flask icon in the ribbon. Select a role, compile the prompt, and switch between **Original prompt** and **Prepared packet**. The context sharing map links to notes and shows which sources were sent or reused. Choose **Explain with local model** for a short explanation from [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct) using the measured changes and source labels.
+Open the **Prompt lab** tab using the flask icon in the ribbon. Compile a prompt for a role and compare the original with the prepared packet side by side. **Context retrieval** controls ranking preference, link depth, the number of new memory passages, original sources, and handoffs. The byte budget and LLMLingua-2 retention target still apply. The context map links to notes and can filter sent or reused sources.
+
+Choose **Explain with local model** to run Qwen2.5-0.5B-Instruct on the measured changes and source labels. Open **Reasoning model settings** to adjust temperature, top-p, and the output token cap. Temperature zero uses greedy decoding.
+
+Agents can use the same settings from the CLI.
+
+```sh
+npm run --silent brain -- context --vault ./examples/vault --role reviewer \
+  --prompt 'Review invitation retries.' --ranking task --link-depth 2 \
+  --max-passages 12 --rate 0.65 --json > packet.json
+npm run --silent brain -- explain --packet packet.json --temperature 0.25 \
+  --top-p 0.9 --max-output-tokens 120
+```
 
 Both models use the Python environment above. Each downloads its weights on first use. The packet preview, source map, and measured changes also work in exact-reuse mode with Python disabled.
 

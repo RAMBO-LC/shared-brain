@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Clipboard, FileText, Layers3, Plus, Sparkles } from 'lucide-react';
-import type { BrainCitation, BrainEntry, BrainInfo, BrainManifest, BrainPacket, BrainRate } from '@shared/brain';
+import { ArrowUpRight, Clipboard, FileText, FlaskConical, Layers3, Plus, Sparkles } from 'lucide-react';
+import type { BrainCitation, BrainEntry, BrainInfo, BrainManifest, BrainPacket, BrainRate, BrainRetrieval } from '@shared/brain';
 import { useStore } from '../../store/useStore';
-import { PromptLab } from './PromptLab';
-import { Modal } from '../ui/Modal';
+import { PromptLab, type ReasoningSettings } from './PromptLab';
 
 const bytes = (count: number) => count.toLocaleString() + ' B';
 
@@ -39,10 +38,10 @@ const demoPrompt = 'Review invitation acceptance, expiry and retry behavior.';
 
 export type BrainPage = 'studio' | 'lab';
 
-export function BrainStudio({ page, onPage, onClose }: {
+export function BrainStudio({ paneId, page, hasLab }: {
+  paneId: string;
   page: BrainPage | null;
-  onPage: (page: BrainPage) => void;
-  onClose: () => void;
+  hasLab: boolean;
 }) {
   const open = page !== null;
   const lab = page === 'lab';
@@ -57,6 +56,10 @@ export function BrainStudio({ page, onPage, onClose }: {
   const [labRate, setLabRate] = useState('0.65');
   const selectedRate = lab ? labRate : rate;
   const [original, setOriginal] = useState('');
+  const [reasoning, setReasoning] = useState<ReasoningSettings>({ temperature: '0', topP: '0.9', maxOutputTokens: '100' });
+  const [retrieval, setRetrieval] = useState<BrainRetrieval>({
+    ranking: 'balanced', linkDepth: 1, maxPassages: 24, includeSources: true, includeHandoffs: true,
+  });
   const [manifest, setManifest] = useState<BrainManifest>();
   const [packet, setPacket] = useState<BrainPacket>();
   const previewRef = useRef<HTMLDivElement>(null);
@@ -83,7 +86,8 @@ export function BrainStudio({ page, onPage, onClose }: {
   }, [open]);
 
   useEffect(() => {
-    if (packet && window.matchMedia('(max-width: 690px)').matches) {
+    const columns = previewRef.current?.parentElement;
+    if (packet && columns && columns.clientWidth > 0 && columns.clientWidth < 700) {
       previewRef.current?.scrollIntoView({
         block: 'start',
         behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
@@ -93,6 +97,7 @@ export function BrainStudio({ page, onPage, onClose }: {
 
   const roles = info?.roles.filter(item => item.status === 'active') ?? [];
   const selectedRole = roles.find(item => item.id === role);
+  const validPassages = retrieval.maxPassages >= 1 && retrieval.maxPassages <= 100;
   const retained = manifest?.role === role && Boolean(manifest.passages.length);
 
   function openSource(path: string) {
@@ -102,8 +107,7 @@ export function BrainStudio({ page, onPage, onClose }: {
       state.setExpandedFolders([...new Set([...state.workspace.expandedFolders, ...folders])]);
       state.setActiveLeftView('files');
     }
-    onClose();
-    void openNote(path);
+    void openNote(path, { paneId });
   }
 
   async function build() {
@@ -122,6 +126,7 @@ export function BrainStudio({ page, onPage, onClose }: {
         budget: Number(budget),
         previous: retained ? manifest : undefined,
         rate: selectedRate ? Number(selectedRate) as BrainRate : undefined,
+        retrieval,
       });
       if (!result.ok) throw new Error(result.error.message);
       setOriginal(task);
@@ -158,15 +163,16 @@ export function BrainStudio({ page, onPage, onClose }: {
     }
   }
 
-  if (!open) return null;
   return (
-    <Modal title={lab ? 'Prompt lab' : 'Context studio'}
-      subtitle={lab ? 'Compare local LLMLingua-2 compression and trace the context behind it.' : 'Build a prompt from your team’s Markdown memory.'}
-      className={lab ? 'brain-studio is-lab' : 'brain-studio'} onClose={onClose} initialFocus="#brain-task">
-      <nav className="brain-page-nav" aria-label="Context tools">
-        <button type="button" aria-pressed={!lab} onClick={() => onPage('studio')}>Context studio</button>
-        <button type="button" aria-pressed={lab} onClick={() => onPage('lab')}>Prompt lab</button>
-      </nav>
+    <div className={lab ? 'brain-studio is-lab' : 'brain-studio'}
+      role="tabpanel" aria-label={lab ? 'Prompt lab' : 'Context studio'} hidden={!open}>
+      <header className="brain-workspace-heading">
+        <span className="brain-workspace-icon">{lab ? <FlaskConical size={23} /> : <Layers3 size={23} />}</span>
+        <div>
+          <h2>{lab ? 'Prompt lab' : 'Context studio'}</h2>
+          <p>{lab ? 'Tune retrieval, compare prompts, and inspect the context behind each change.' : 'Build a prompt from your team’s Markdown memory.'}</p>
+        </div>
+      </header>
       <div className="brain-grid">
         <div className="brain-compose">
           <div className="brain-section-heading">
@@ -182,7 +188,7 @@ export function BrainStudio({ page, onPage, onClose }: {
           {mode ? <EntryForm key={mode} kind={mode} roles={roles} busy={busy} onAdd={input => void add(input)} /> : null}
           <form className="brain-form" onSubmit={event => { event.preventDefault(); void build(); }}>
             <label>Agent role
-              <select value={role} onChange={event => {
+              <select aria-label="Agent role" value={role} onChange={event => {
                 setRole(event.target.value);
                 setManifest(undefined);
                 setPacket(undefined);
@@ -200,7 +206,7 @@ export function BrainStudio({ page, onPage, onClose }: {
                 onClick={() => openSource(selectedRole.path)}>Open role profile</button> : null}
             </div>
             <label>Prompt
-              <textarea id="brain-task" value={task} onChange={event => setTask(event.target.value)}
+              <textarea value={task} onChange={event => setTask(event.target.value)}
                 rows={7} required maxLength={20000} spellCheck={false} disabled={busy}
                 placeholder="Describe what the agent should do. Paste any background you would normally include." />
             </label>
@@ -214,7 +220,7 @@ export function BrainStudio({ page, onPage, onClose }: {
                   disabled={busy} onChange={event => setBudget(event.target.value)} />
               </label>
               <label>Prose compression
-                <select value={selectedRate} disabled={busy} onChange={event => lab ? setLabRate(event.target.value) : setRate(event.target.value)}>
+                <select aria-label="Prose compression" value={selectedRate} disabled={busy} onChange={event => lab ? setLabRate(event.target.value) : setRate(event.target.value)}>
                   <option value="">Exact reuse only</option>
                   <option value="0.8">LLMLingua-2 · 80% target</option>
                   <option value="0.65">LLMLingua-2 · 65% target</option>
@@ -222,7 +228,36 @@ export function BrainStudio({ page, onPage, onClose }: {
                 </select>
               </label>
             </div>
-            <button type="submit" className="button primary brain-build" disabled={busy || !role || !task.trim()}>
+            <details className="brain-parameters">
+              <summary>Context retrieval</summary>
+              <div className="brain-parameter-grid">
+                <label>Ranking
+                  <select aria-label="Ranking" value={retrieval.ranking} disabled={busy}
+                    onChange={event => setRetrieval(value => ({ ...value, ranking: event.target.value as BrainRetrieval['ranking'] }))}>
+                    <option value="balanced">Balanced</option>
+                    <option value="task">Favor task matches</option>
+                    <option value="role">Favor role context</option>
+                  </select>
+                </label>
+                <label>Link expansion
+                  <select aria-label="Link expansion" value={retrieval.linkDepth} disabled={busy}
+                    onChange={event => setRetrieval(value => ({ ...value, linkDepth: Number(event.target.value) as BrainRetrieval['linkDepth'] }))}>
+                    <option value={0}>None</option><option value={1}>One hop</option><option value={2}>Two hops</option>
+                  </select>
+                </label>
+                <label>New memory passages
+                  <input type="number" min="1" max="100" step="1" required disabled={busy} value={retrieval.maxPassages || ''}
+                    onChange={event => setRetrieval(value => ({ ...value, maxPassages: Number(event.target.value) }))} />
+                </label>
+                <div className="brain-parameter-checks">
+                  <label><input type="checkbox" checked={retrieval.includeSources} disabled={busy}
+                    onChange={event => setRetrieval(value => ({ ...value, includeSources: event.target.checked }))} /> Original sources</label>
+                  <label><input type="checkbox" checked={retrieval.includeHandoffs} disabled={busy}
+                    onChange={event => setRetrieval(value => ({ ...value, includeHandoffs: event.target.checked }))} /> Role handoffs</label>
+                </div>
+              </div>
+            </details>
+            <button type="submit" className="button primary brain-build" disabled={busy || !role || !task.trim() || !validPassages}>
               <Sparkles size={15} /> {busy ? 'Working…' : 'Compile context'}
             </button>
           </form>
@@ -261,8 +296,9 @@ export function BrainStudio({ page, onPage, onClose }: {
                 {packet.compression.modelSaved > 0 ? <div><dt>Model savings</dt><dd>{bytes(packet.compression.modelSaved)}</dd></div> : null}
               </dl>
               <progress aria-label="Context budget used" value={packet.used} max={packet.budget} />
-              {lab ? <PromptLab packet={packet} original={original} roleTitle={selectedRole?.title ?? packet.role} onOpen={openSource} /> :
-                <textarea className="brain-packet" aria-label="Markdown context packet" readOnly value={packet.markdown} rows={9} />}
+              {hasLab && <PromptLab hidden={!lab} packet={packet} original={original} roleTitle={selectedRole?.title ?? packet.role}
+                reasoning={reasoning} onReasoning={setReasoning} onOpen={openSource} />}
+              {!lab && <textarea className="brain-packet" aria-label="Markdown context packet" readOnly value={packet.markdown} rows={9} />}
               {packet.invalidated.length ? <p>Updated memory: {packet.invalidated.join(', ')}</p> : null}
               <label className="brain-acknowledge">
                 <input type="checkbox" checked={manifest === packet.manifest} onChange={event => {
@@ -284,7 +320,7 @@ export function BrainStudio({ page, onPage, onClose }: {
           )}
         </div>
       </div>
-    </Modal>
+    </div>
   );
 }
 

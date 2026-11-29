@@ -6,13 +6,10 @@ import {
   Keyboard,
   Palette,
   Settings2,
-  X,
 } from 'lucide-react';
 import type { SettingsSection } from '../../store/types';
 import { useStore } from '../../store/useStore';
 import { commands } from '../../lib/commands';
-import { IconButton } from '../ui/IconButton';
-import { Modal } from '../ui/Modal';
 import { Toggle } from '../ui/Toggle';
 
 const SECTIONS: Array<{ id: SettingsSection; label: string; icon: typeof Settings2 }> = [
@@ -66,8 +63,7 @@ function PathField({
   );
 }
 
-export function SettingsModal() {
-  const open = useStore((state) => state.ui.settingsOpen);
+export function SettingsPage() {
   const section = useStore((state) => state.ui.settingsSection);
   const settings = useStore((state) => state.settings);
   const vault = useStore((state) => state.vault);
@@ -76,27 +72,15 @@ export function SettingsModal() {
   const updateAppearance = useStore((state) => state.updateAppearance);
   const updateApp = useStore((state) => state.updateAppSettings);
 
-  if (!open) return null;
-
   const { vault: vaultSettings, appearance, app } = settings;
 
   return (
-    <Modal
-      bare
-      className="settings-dialog"
-      onClose={() => setSettingsOpen(false)}
-      ariaLabel="Settings"
-      closeLabel="Close settings"
-      initialFocus=".settings-nav button"
-    >
+    <div className="settings-page" role="tabpanel" aria-label="Settings">
       <header className="settings-header">
         <h2>Settings</h2>
         <span className="faint" style={{ fontSize: 'var(--font-tiny)' }}>
           {vault?.name ?? 'No vault'}
         </span>
-        <IconButton label="Close settings" onClick={() => setSettingsOpen(false)}>
-          <X size={16} />
-        </IconButton>
       </header>
 
       <div className="settings-main">
@@ -653,6 +637,6 @@ export function SettingsModal() {
           )}
         </div>
       </div>
-    </Modal>
+    </div>
   );
 }

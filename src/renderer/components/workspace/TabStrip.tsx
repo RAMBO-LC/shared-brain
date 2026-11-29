@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { Columns2, Copy, ExternalLink, Plus, Rows2, X } from 'lucide-react';
+import { Columns2, Copy, ExternalLink, FlaskConical, Layers3, Network, Plus, Rows2, Settings, X } from 'lucide-react';
 import { noteTitle } from '@shared/paths';
 import { absoluteVaultPath, copyText } from '../../lib/clipboard';
+import { GRAPH_TAB, LAB_TAB, SETTINGS_TAB, STUDIO_TAB, TOOL_TITLES, isToolTab } from '../../store/types';
 import { useStore } from '../../store/useStore';
 import { IconButton } from '../ui/IconButton';
 import { ContextMenu, type ContextMenuItem } from '../ui/ContextMenu';
@@ -41,6 +42,10 @@ export function TabStrip({ paneId, tabs, activeTab }: TabStripProps) {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
+  const tablistRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    tablistRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }, [activeTab]);
 
   const menuItems: ContextMenuItem[] = menu
     ? [
@@ -78,7 +83,7 @@ export function TabStrip({ paneId, tabs, activeTab }: TabStripProps) {
           icon: <Rows2 size={14} />,
           onSelect: () => void openToSide(menu.path, 'horizontal'),
         },
-        {
+        ...(isToolTab(menu.path) ? [] : [{
           label: 'Copy path',
           icon: <Copy size={14} />,
           separatorBefore: true,
@@ -109,15 +114,18 @@ export function TabStrip({ paneId, tabs, activeTab }: TabStripProps) {
           label: 'Show in system explorer',
           icon: <ExternalLink size={14} />,
           onSelect: () => void api.reveal(menu.path),
-        },
+        }]),
       ]
     : [];
 
   return (
-    <div className="tabs" role="tablist" aria-label="Open notes">
+    <div className="tabs" ref={tablistRef} role="tablist" aria-label="Open tabs">
       {tabs.map((path, index) => {
         const buffer = buffers[path];
         const isActive = path === activeTab;
+        const tool = isToolTab(path);
+        const title = tool ? TOOL_TITLES[path] : noteTitle(path);
+        const Icon = path === GRAPH_TAB ? Network : path === STUDIO_TAB ? Layers3 : path === LAB_TAB ? FlaskConical : path === SETTINGS_TAB ? Settings : null;
         return (
           <div
             key={path}
@@ -125,7 +133,8 @@ export function TabStrip({ paneId, tabs, activeTab }: TabStripProps) {
             tabIndex={isActive ? 0 : -1}
             aria-selected={isActive}
             className={clsx('tab', isActive && 'is-active', dropIndex === index && 'is-drop-target')}
-            title={path}
+            title={tool ? title : path}
+            aria-label={title}
             draggable
             onClick={() => void activateTab(paneId, path)}
             onAuxClick={(event) => {
@@ -135,9 +144,17 @@ export function TabStrip({ paneId, tabs, activeTab }: TabStripProps) {
               }
             }}
             onKeyDown={(event) => {
+              if (event.target !== event.currentTarget) return;
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
                 void activateTab(paneId, path);
+              } else if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+                event.preventDefault();
+                const movement = event.key === 'ArrowLeft' ? -1 : 1;
+                const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+                  : (index + movement + tabs.length) % tabs.length;
+                event.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
+                void activateTab(paneId, tabs[next]!);
               }
             }}
             onContextMenu={(event) => {
@@ -167,12 +184,12 @@ export function TabStrip({ paneId, tabs, activeTab }: TabStripProps) {
               setDropIndex(null);
             }}
           >
-            <span className="tab-title">{noteTitle(path)}</span>
+            <span className="tab-title">{Icon && <Icon size={14} />}{title}</span>
             {buffer?.dirty && <span className="tab-dirty" title="Unsaved changes" />}
             <button
               type="button"
               className="tab-close"
-              aria-label={`Close ${noteTitle(path)}`}
+              aria-label={`Close ${title}`}
               title="Close tab"
               onClick={(event) => {
                 event.stopPropagation();

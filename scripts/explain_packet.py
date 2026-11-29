@@ -40,8 +40,16 @@ def main():
         ]
         text = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
         inputs = tokenizer(text, return_tensors="pt")
+        temperature = facts.get("temperature", 0)
         with torch.inference_mode():
-            output = model.generate(**inputs, max_new_tokens=100, do_sample=False, temperature=None, top_p=None, top_k=None)
+            output = model.generate(
+                **inputs,
+                max_new_tokens=facts.get("maxOutputTokens", 100),
+                do_sample=temperature > 0,
+                temperature=temperature or None,
+                top_p=facts.get("topP", 0.9) if temperature else None,
+                top_k=None,
+            )
         answer = tokenizer.decode(output[0, inputs.input_ids.shape[1]:], skip_special_tokens=True).strip()
     json.dump(answer, sys.stdout, ensure_ascii=False)
 

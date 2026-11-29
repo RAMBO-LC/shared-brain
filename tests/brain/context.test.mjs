@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { compileContext, lintVault } from '../../src/brain/context.js';
-import { addEntry, brainRelationships, buildPacket, inspectBrain } from '../../src/brain/engine.js';
+import { addEntry, brainRelationships, buildPacket, explainPacket, inspectBrain } from '../../src/brain/engine.js';
 import { compressPrompt } from '../../src/brain/prompt.js';
 import { parseNote, Vault } from '../../src/brain/vault.js';
 
@@ -153,4 +153,33 @@ test('legacy flat roles remain usable and folder notation disambiguates nested n
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('retrieval settings gate notes, follow links and cap additions without cutting role guidance', () => {
+  const retrieval = { ranking: 'task', linkDepth: 0, maxPassages: 1, includeSources: false, includeHandoffs: false };
+  const packet = packetFor({ retrieval });
+  assert.equal(packet.included.filter(citation => !citation.path.startsWith('roles/') && citation.path !== 'role.md').length, 1);
+  assert.ok(packet.included.some(citation => citation.path === 'role.md'));
+  assert.ok(packet.skipped.some(citation => citation.reason === 'Reached passage limit'));
+  assert.ok(!packet.markdown.includes('Open checks'));
+  assert.ok(!packet.included.some(citation => citation.path.startsWith('sources/')));
+  assert.throws(() => packetFor({ retrieval: { ...retrieval, linkDepth: 7 } }), /valid retrieval settings/);
+
+  const notes = [
+    parseNote('runner', 'roles/runner/runner.md', '# Runner'),
+    parseNote('one', 'notes/one.md', 'Cucumber [[two]]'),
+    parseNote('two', 'notes/two.md', 'Green [[three]]'),
+    parseNote('three', 'notes/three.md', 'Purple fruit'),
+  ];
+  for (const linkDepth of [0, 1, 2]) {
+    const expanded = packetFor({ role: 'runner', task: 'cucumber', retrieval: { ...retrieval, linkDepth, maxPassages: 10 } }, notes);
+    assert.equal(expanded.included.length, 1 + linkDepth);
+  }
+});
+
+test('reasoning model settings reject invalid sampling parameters before spawning Python', async () => {
+  await assert.rejects(() => explainPacket({
+    included: 1, reused: 0, modelSaved: 0, trimmedBytes: 0, packetBytes: 120,
+    sources: [], temperature: 1.8, topP: 0.9, maxOutputTokens: 100,
+  }, 'unused.py'), /valid temperature/);
 });
