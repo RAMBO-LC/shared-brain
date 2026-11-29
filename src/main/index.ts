@@ -114,7 +114,7 @@ async function bootstrap(): Promise<void> {
 
   const savedBounds = await windowStates.load(activeStateKey);
 
-  if (process.platform === 'win32') app.setAppUserModelId('com.obsidia.app');
+  if (process.platform === 'win32') app.setAppUserModelId('com.sharedbrain.app');
 
   try {
     applySessionHardening();
@@ -138,6 +138,7 @@ async function bootstrap(): Promise<void> {
     registry,
     globalSettings,
     userDataDirectory: userData,
+    resourcesDirectory: app.isPackaged ? process.resourcesPath : path.join(__dirname, '../..'),
     getAppSettings: () => appSettings,
     setAppSettings: (next) => {
       appSettings = next;
@@ -198,7 +199,7 @@ app.on('web-contents-created', (_event, contents) => {
 
 void app.whenReady().then(bootstrap).catch((error: unknown) => {
   dialog.showErrorBox(
-    'Obsidia could not start',
+    'Shared Brain could not start',
     error instanceof Error ? error.stack ?? error.message : String(error),
   );
   app.quit();

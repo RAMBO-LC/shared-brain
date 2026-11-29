@@ -1,3 +1,5 @@
+import { addEntry, buildPacket, inspectBrain, seedExample } from '../brain/engine.js';
+import type { BrainEntry, BrainRequest } from '../shared/brain';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron';
@@ -24,6 +26,7 @@ export interface IpcContext {
   registry: VaultRegistry;
   globalSettings: GlobalSettingsStore;
   userDataDirectory: string;
+  resourcesDirectory?: string;
   getAppSettings: () => AppSettings;
   setAppSettings: (settings: AppSettings) => void;
   onVaultOpened?: (info: VaultInfo) => void;
@@ -275,6 +278,26 @@ export function registerIpc(context: IpcContext): { dispose: () => Promise<void>
     broadcast(IPC.eventSettingsChanged, { settings: next });
     return next;
   });
+
+  const resources = context.resourcesDirectory ?? path.join(__dirname, '../..');
+  handle(IPC.brainInfo, async () => inspectBrain(requireVault().root));
+  handle(IPC.brainBuild, async (input) => {
+    const request = requireObject(input, 'context');
+    const role = requireString(request.role, 'role', 100);
+    const task = requireString(request.task, 'prompt', 20000);
+    const packet = { role, task, budget: request.budget, previous: request.previous, rate: request.rate } as BrainRequest;
+    return buildPacket(requireVault().root, packet, path.join(resources, 'scripts', 'compress_prose.py'));
+  });
+  handle(IPC.brainAdd, async (input) => {
+    const service = requireVault();
+    const request = requireObject(input, 'entry');
+    const entry = addEntry(service.root, request as unknown as BrainEntry);
+    return { path: entry.path, ...await service.syncFromDisk() };
+  });
+  handle(IPC.brainExample, async () => seedExample(
+    path.join(context.userDataDirectory, 'Shared Brain Demo'),
+    path.join(resources, 'examples', 'vault'),
+  ));
 
   handle(IPC.linksGraph, async () => requireVault().getLinks());
 

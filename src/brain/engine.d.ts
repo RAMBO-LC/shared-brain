@@ -1,0 +1,6 @@
+import type { BrainInfo, BrainPacket, BrainRequest, BrainEntry } from '../shared/brain';
+
+export function inspectBrain(root: string): BrainInfo;
+export function buildPacket(root: string, input: BrainRequest, modelScript?: string): Promise<BrainPacket>;
+export function addEntry(root: string, input: BrainEntry): { path: string };
+export function seedExample(root: string, template: string): string;

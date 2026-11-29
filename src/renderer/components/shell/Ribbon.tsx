@@ -1,5 +1,6 @@
 import {
   CalendarDays,
+  Layers3,
   FolderOpen,
   Network,
   Search,
@@ -8,7 +9,7 @@ import {
 import { useStore } from '../../store/useStore';
 import { IconButton } from '../ui/IconButton';
 
-export function Ribbon() {
+export function Ribbon({ onOpenBrain }: { onOpenBrain: () => void }) {
   const focusSearch = useStore((state) => state.focusSearch);
   const setGraphOpen = useStore((state) => state.setGraphOpen);
   const openDailyNote = useStore((state) => state.openDailyNote);
@@ -17,6 +18,9 @@ export function Ribbon() {
 
   return (
     <nav className="ribbon" aria-label="Ribbon">
+      <IconButton label="Context studio" onClick={onOpenBrain}>
+        <Layers3 size={18} />
+      </IconButton>
       <span className="ribbon-spacer" />
       <IconButton label="Search vault (Ctrl+Shift+F)" onClick={() => focusSearch()}>
         <Search size={18} />

@@ -1,0 +1,289 @@
+import { useEffect, useState } from 'react';
+import { ArrowUpRight, Clipboard, FileText, Layers3, Plus, Sparkles } from 'lucide-react';
+import type { BrainCitation, BrainEntry, BrainInfo, BrainManifest, BrainPacket, BrainRate } from '@shared/brain';
+import { useStore } from '../../store/useStore';
+import { Modal } from '../ui/Modal';
+
+const bytes = (count: number) => count.toLocaleString() + ' B';
+
+function Sources({ title, sources, onOpen }: {
+  title: string;
+  sources: BrainCitation[];
+  onOpen: (path: string) => void;
+}) {
+  if (!sources.length) return null;
+  return (
+    <section className="brain-sources">
+      <h3>{title} <span>{sources.length}</span></h3>
+      <ul>
+        {sources.map((source, index) => (
+          <li key={source.id + ':' + index}>
+            <button type="button" onClick={() => onOpen(source.path)}>
+              <FileText size={14} />
+              <span>
+                <strong>{source.heading}</strong>
+                <small>{source.path}</small>
+              </span>
+              <ArrowUpRight size={13} />
+            </button>
+            <p>{source.reasons.join(' · ')}{source.modelCompressed ? ' · LLMLingua-2' : ''}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const demoPrompt = 'Review invitation acceptance, expiry and retry behavior.';
+
+export function BrainStudio({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const vault = useStore(state => state.vault);
+  const openNote = useStore(state => state.openNote);
+  const saveAll = useStore(state => state.saveAll);
+  const [info, setInfo] = useState<BrainInfo>();
+  const [role, setRole] = useState('');
+  const [task, setTask] = useState('');
+  const [budget, setBudget] = useState('6000');
+  const [rate, setRate] = useState('');
+  const [manifest, setManifest] = useState<BrainManifest>();
+  const [packet, setPacket] = useState<BrainPacket>();
+  const [mode, setMode] = useState<BrainEntry['kind']>();
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void window.vaultApi.brainInfo().then(result => {
+      if (!active) return;
+      if (!result.ok) {
+        setError(result.error.message);
+        return;
+      }
+      setInfo(result.data);
+      setRole(current => result.data.roles.some(item => item.id === current && item.status === 'active') ? current :
+        result.data.roles.find(item => item.id === 'reviewer' && item.status === 'active')?.id ??
+        result.data.roles.find(item => item.status === 'active')?.id ?? '');
+    });
+    return () => { active = false; };
+  }, [open]);
+
+  const roles = info?.roles.filter(item => item.status === 'active') ?? [];
+  const retained = manifest?.role === role && Boolean(manifest.passages.length);
+
+  function openSource(path: string) {
+    onClose();
+    void openNote(path);
+  }
+
+  async function build() {
+    setBusy(true);
+    setError('');
+    setStatus('');
+    setPacket(undefined);
+    try {
+      await saveAll();
+      if (Object.values(useStore.getState().buffers).some(buffer => buffer.dirty)) {
+        throw new Error('Resolve unsaved note edits before compiling context.');
+      }
+      const result = await window.vaultApi.brainBuild({
+        role,
+        task,
+        budget: Number(budget),
+        previous: retained ? manifest : undefined,
+        rate: rate ? Number(rate) as BrainRate : undefined,
+      });
+      if (!result.ok) throw new Error(result.error.message);
+      setPacket(result.data);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copy(current: BrainPacket) {
+    try {
+      await navigator.clipboard.writeText(current.markdown);
+      setStatus('Packet copied');
+    } catch {
+      setError('Select and copy the Markdown from the preview.');
+    }
+  }
+
+  async function add(input: BrainEntry) {
+    setBusy(true);
+    setError('');
+    try {
+      const result = await window.vaultApi.brainAdd(input);
+      if (!result.ok) throw new Error(result.error.message);
+      useStore.setState({ tree: result.data.tree, links: result.data.links });
+      openSource(result.data.path);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!open) return null;
+  return (
+    <Modal title="Context studio" subtitle="Build a prompt from your team’s Markdown memory."
+      className="brain-studio" onClose={onClose} initialFocus="#brain-task">
+      <div className="brain-grid">
+        <div className="brain-compose">
+          <div className="brain-section-heading">
+            <h3><Layers3 size={16} /> Task and role</h3>
+            <button type="button" className="button ghost sm" onClick={() => setMode(mode === 'role' ? undefined : 'role')}>
+              <Plus size={14} /> Role
+            </button>
+            <button type="button" className="button ghost sm" disabled={roles.length < 2}
+              onClick={() => setMode(mode === 'handoff' ? undefined : 'handoff')}>
+              <Plus size={14} /> Handoff
+            </button>
+          </div>
+          {mode ? <EntryForm key={mode} kind={mode} roles={roles} busy={busy} onAdd={input => void add(input)} /> : null}
+          <form className="brain-form" onSubmit={event => { event.preventDefault(); void build(); }}>
+            <label>Agent role
+              <select value={role} onChange={event => {
+                setRole(event.target.value);
+                setManifest(undefined);
+                setPacket(undefined);
+              }} disabled={busy || !roles.length}>
+                {!roles.length ? <option value="">Create a role to get started</option> : null}
+                {roles.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+              </select>
+            </label>
+            <label>Prompt
+              <textarea id="brain-task" value={task} onChange={event => setTask(event.target.value)}
+                rows={7} required maxLength={20000} spellCheck={false} disabled={busy}
+                placeholder="Describe what the agent should do. Paste any background you would normally include." />
+            </label>
+            {vault?.name === 'Shared Brain Demo' ?
+              <button type="button" className="brain-text-button" disabled={busy} onClick={() => setTask(demoPrompt)}>
+                Try an invitation review
+              </button> : null}
+            <div className="brain-options">
+              <label>Budget (bytes)
+                <input type="number" min="1000" max="50000" step="1" required value={budget}
+                  disabled={busy} onChange={event => setBudget(event.target.value)} />
+              </label>
+              <label>Prose compression
+                <select value={rate} disabled={busy} onChange={event => setRate(event.target.value)}>
+                  <option value="">Exact reuse only</option>
+                  <option value="0.8">LLMLingua-2 · 80% target</option>
+                  <option value="0.65">LLMLingua-2 · 65% target</option>
+                  <option value="0.5">LLMLingua-2 · 50% target</option>
+                </select>
+              </label>
+            </div>
+            <button type="submit" className="button primary brain-build" disabled={busy || !role || !task.trim()}>
+              <Sparkles size={15} /> {busy ? 'Working…' : 'Compile context'}
+            </button>
+          </form>
+          {retained ? (
+            <div className="brain-retained">
+              <span>Reuse is on for this conversation.</span>
+              <button type="button" className="brain-text-button" disabled={busy} onClick={() => {
+                setManifest(undefined);
+                setPacket(undefined);
+                setStatus('Conversation reset');
+              }}>Start fresh</button>
+            </div>
+          ) : null}
+          {error ? <p className="brain-error" role="alert">{error}</p> : null}
+          {info?.issues.length ? (
+            <details className="brain-issues">
+              <summary>{info.issues.length} vault issues</summary>
+              <ul>{info.issues.map((issue, index) => <li key={index}>{issue.id} · {issue.message}</li>)}</ul>
+            </details>
+          ) : null}
+        </div>
+        <div className="brain-output">
+          <div className="brain-section-heading">
+            <h3><FileText size={16} /> Preview</h3>
+            {packet ? <button type="button" className="button ghost sm" onClick={() => void copy(packet)}>
+              <Clipboard size={14} /> Copy packet
+            </button> : null}
+          </div>
+          <p className="brain-status" role="status">{status}</p>
+          {packet ? (
+            <>
+              <dl className="brain-metrics">
+                <div><dt>Packet</dt><dd>{bytes(packet.used)}</dd></div>
+                <div><dt>Prompt trimmed</dt><dd>{bytes(packet.compression.original - packet.compression.reduced)}</dd></div>
+                <div><dt>Reused</dt><dd>{bytes(packet.compression.reusedBytes)}</dd></div>
+                {packet.compression.modelSaved > 0 ? <div><dt>Model savings</dt><dd>{bytes(packet.compression.modelSaved)}</dd></div> : null}
+              </dl>
+              <progress aria-label="Context budget used" value={packet.used} max={packet.budget} />
+              <textarea className="brain-packet" aria-label="Markdown context packet" readOnly value={packet.markdown} rows={9} />
+              {packet.invalidated.length ? <p>Updated memory: {packet.invalidated.join(', ')}</p> : null}
+              <label className="brain-acknowledge">
+                <input type="checkbox" checked={manifest === packet.manifest} onChange={event => {
+                  setManifest(event.target.checked ? packet.manifest : undefined);
+                }} />
+                This packet is in the agent’s current conversation
+              </label>
+              <Sources title="Sent in this packet" sources={packet.included} onOpen={openSource} />
+              <Sources title="Already in the conversation" sources={packet.reused} onOpen={openSource} />
+              {packet.skipped.length ? <details className="brain-issues"><summary>{packet.skipped.length} passages skipped</summary>
+                <ul>{packet.skipped.map((source, index) => <li key={index}>{source.heading} · {source.reason}</li>)}</ul>
+              </details> : null}
+            </>
+          ) : (
+            <div className="brain-empty">
+              <Layers3 size={29} strokeWidth={1.4} />
+              <p>Compile a task to see the Markdown packet and the notes it draws from.</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function EntryForm({ kind, roles, busy, onAdd }: {
+  kind: BrainEntry['kind'];
+  roles: BrainInfo['roles'];
+  busy: boolean;
+  onAdd: (input: BrainEntry) => void;
+}) {
+  return (
+    <form className="brain-form brain-entry" onSubmit={event => {
+      event.preventDefault();
+      const data = new FormData(event.currentTarget);
+      const title = String(data.get('title') ?? '');
+      if (kind === 'role') onAdd({ kind, title, parent: String(data.get('parent') ?? '') });
+      else onAdd({
+        kind, title, from: String(data.get('from') ?? ''), to: String(data.get('to') ?? ''),
+        summary: String(data.get('summary') ?? ''),
+      });
+    }}>
+      <label>{kind === 'role' ? 'Role name' : 'Handoff title'}
+        <input name="title" required maxLength={100} disabled={busy} />
+      </label>
+      {kind === 'role' ? <label>Inherit from
+        <select name="parent" disabled={busy}>
+          <option value="">No parent</option>
+          {roles.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+        </select>
+      </label> : <>
+        <div className="brain-options">
+          <label>From
+            <select name="from" required disabled={busy}>{roles.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select>
+          </label>
+          <label>To
+            <select name="to" required disabled={busy} defaultValue={roles[1]?.id}>
+              {roles.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+            </select>
+          </label>
+        </div>
+        <label>What should the next agent know?
+          <textarea name="summary" rows={3} required disabled={busy} />
+        </label>
+      </>}
+      <button type="submit" className="button ghost sm" disabled={busy}>Create {kind}</button>
+    </form>
+  );
+}

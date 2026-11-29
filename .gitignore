@@ -26,3 +26,9 @@ npm-debug.log*
 # Env
 .env
 .env.local
+
+# Local brain and compressor state
+.venv/
+.brain/
+.obsidia/
+__pycache__/

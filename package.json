@@ -1,8 +1,8 @@
 {
-  "name": "obsidia",
-  "productName": "Obsidia",
+  "name": "shared-brain",
+  "productName": "Shared Brain",
   "version": "1.0.0",
-  "description": "Obsidia — local-first Markdown notes",
+  "description": "Markdown memory and prompt compression for coding agents",
   "main": "./out/main/index.js",
   "author": "Obsidia contributors",
   "license": "MIT",
@@ -15,7 +15,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "package": "npm run build && electron-builder --win --x64",
-    "smoke:ui": "node scripts/smoke-ui.mjs"
+    "smoke:ui": "node scripts/smoke-ui.mjs",
+    "brain": "node src/brain/cli.js",
+    "test:brain": "node --test tests/brain/*.test.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.18.6",

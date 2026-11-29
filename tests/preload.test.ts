@@ -43,6 +43,10 @@ describe('preload bridge', () => {
     expect(Object.keys(captured.api ?? {}).sort()).toEqual(
       [
         'platform',
+        'brainAdd',
+        'brainBuild',
+        'brainExample',
+        'brainInfo',
         'openVault',
         'listVaults',
         'chooseVault',

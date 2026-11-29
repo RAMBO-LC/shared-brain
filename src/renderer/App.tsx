@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { AlertTriangle, FolderOpen, PanelLeft, PanelRight, RefreshCw } from 'lucide-react';
 import { useStore } from './store/useStore';
@@ -19,13 +19,14 @@ import { SettingsModal } from './components/overlays/SettingsModal';
 import { GraphView } from './components/overlays/GraphView';
 import { VaultPicker } from './components/overlays/VaultPicker';
 import { Dialogs } from './components/overlays/Dialogs';
+import { BrainStudio } from './components/overlays/BrainStudio';
 import { Toasts } from './components/overlays/Toasts';
 
 function LoadingScreen() {
   return (
     <div className="vault-picker">
       <header className="picker-header">
-        <span>Obsidia</span>
+        <span>Shared Brain</span>
         <span>Starting…</span>
       </header>
       <div className="picker-loading">
@@ -42,7 +43,7 @@ function BootErrorScreen({ message }: { message: string | null }) {
   return (
     <div className="vault-picker">
       <header className="picker-header">
-        <span>Obsidia</span>
+        <span>Shared Brain</span>
         <span>Startup error</span>
       </header>
       <div className="boot-error" role="alert">
@@ -75,6 +76,7 @@ function BootErrorScreen({ message }: { message: string | null }) {
 }
 
 function WorkspaceShell() {
+  const [brainOpen, setBrainOpen] = useState(false);
   const panes = useStore((state) => state.workspace.panes);
   const activePaneId = useStore((state) => state.workspace.activePaneId);
   const horizontal = useStore((state) => state.workspace.splitDirection === 'horizontal');
@@ -91,7 +93,7 @@ function WorkspaceShell() {
     <div className="app">
       <TitleBar />
       <div className="app-body">
-        <Ribbon />
+        <Ribbon onOpenBrain={() => setBrainOpen(true)} />
         {leftOpen ? (
           <Sidebar side="left" />
         ) : (
@@ -141,6 +143,7 @@ function WorkspaceShell() {
       <CommandPalette />
       <SettingsModal />
       <GraphView />
+      <BrainStudio open={brainOpen} onClose={() => setBrainOpen(false)} />
       <Dialogs />
       <Toasts />
     </div>
@@ -162,7 +165,7 @@ export function App() {
   }, [bootstrap]);
 
   useEffect(() => {
-    document.title = 'Obsidia';
+    document.title = 'Shared Brain';
   }, []);
 
   if (status === 'loading') return <LoadingScreen />;

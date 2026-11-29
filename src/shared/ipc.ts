@@ -1,3 +1,4 @@
+import type { BrainEntry, BrainInfo, BrainPacket, BrainRequest } from './brain';
 import type {
   AppSettings,
   AppearanceSettings,
@@ -38,6 +39,10 @@ export const IPC = {
   settingsGet: 'settings:get',
   settingsSet: 'settings:set',
   linksGraph: 'links:graph',
+  brainInfo: 'brain:info',
+  brainBuild: 'brain:build',
+  brainAdd: 'brain:add',
+  brainExample: 'brain:example',
   shellOpenExternal: 'shell:open-external',
   shellReveal: 'shell:reveal',
   appQuitReady: 'app:quit-ready',
@@ -151,6 +156,10 @@ export interface VaultApi {
   setAppSettings(patch: Partial<AppSettings>): Promise<IpcResult<SettingsBundle>>;
   loadWorkspace(): Promise<IpcResult<PersistedWorkspaceV1 | null>>;
   saveWorkspace(workspace: PersistedWorkspaceV1): Promise<IpcResult<{ saved: boolean }>>;
+  brainInfo(): Promise<IpcResult<BrainInfo>>;
+  brainBuild(input: BrainRequest): Promise<IpcResult<BrainPacket>>;
+  brainAdd(input: BrainEntry): Promise<IpcResult<{ path: string } & VaultChangedEvent>>;
+  brainExample(): Promise<IpcResult<string>>;
   getLinks(): Promise<IpcResult<LinkGraph>>;
   openExternal(url: string): Promise<IpcResult<{ opened: boolean }>>;
   reveal(path: string): Promise<IpcResult<{ revealed: boolean }>>;

@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  BookOpen,
+  Layers3,
   FolderOpen,
   FolderPlus,
   HardDrive,
@@ -76,6 +76,8 @@ function VaultCard({
  * component never receives an unrestricted filesystem handle.
  */
 export function VaultPicker() {
+  const [demoError, setDemoError] = useState('');
+  const [openingDemo, setOpeningDemo] = useState(false);
   const vaults = useStore((state) => state.vaults);
   const vault = useStore((state) => state.vault);
   const bootError = useStore((state) => state.bootError);
@@ -89,10 +91,27 @@ export function VaultPicker() {
     [vaults],
   );
 
+  async function openDemo() {
+    setOpeningDemo(true);
+    setDemoError('');
+    try {
+      const result = await window.vaultApi.brainExample();
+      if (!result.ok) throw new Error(result.error.message);
+      await openVaultByPath(result.data);
+      if (useStore.getState().vault?.path === result.data) {
+        await useStore.getState().openNote('notes/invite-contract.md');
+      }
+    } catch (error) {
+      setDemoError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setOpeningDemo(false);
+    }
+  }
+
   return (
     <div className="vault-picker">
       <header className="picker-header">
-        <span>Obsidia</span>
+        <span>Shared Brain</span>
         <span>{window.vaultApi.platform === 'win32' ? 'Windows' : window.vaultApi.platform}</span>
       </header>
 
@@ -112,24 +131,27 @@ export function VaultPicker() {
 
           <div className="picker-brand">
             <span className="brand-mark">
-              <BookOpen size={26} />
+              <Layers3 size={26} />
             </span>
             <div>
-              <h1>Obsidia</h1>
-              <p>Plain Markdown notes in a folder you own.</p>
+              <h1>Shared Brain</h1>
+              <p>Markdown memory and context for agentic coding.</p>
             </div>
           </div>
 
-          {bootError && (
+          {(demoError || bootError) && (
             <div className="picker-error" role="alert">
-              {bootError}
+              {demoError || bootError}
             </div>
           )}
 
           <div className="picker-actions">
+            <button type="button" className="button primary" disabled={openingDemo} onClick={() => void openDemo()}>
+              <Layers3 size={15} /> Open demo vault
+            </button>
             <button
               type="button"
-              className="button primary"
+              className="button ghost"
               onClick={() => void chooseAndOpenVault('open')}
             >
               <FolderOpen size={15} />

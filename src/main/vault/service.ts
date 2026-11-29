@@ -458,8 +458,8 @@ export class VaultService {
   }
 
   async syncFromDisk(): Promise<{ tree: VaultTree; links: LinkGraph }> {
-    await this.loadAllContents();
     this.tree = await buildTree(this.root);
+    await this.loadAllContents();
     this.rebuildDerived();
     return { tree: this.tree, links: this.links };
   }

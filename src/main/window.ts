@@ -109,7 +109,7 @@ export function createMainWindow(options: {
     minHeight: 420,
     show: false,
     backgroundColor: '#16161c',
-    title: 'Obsidia',
+    title: 'Shared Brain',
     autoHideMenuBar: false,
     webPreferences: secureWebPreferences(options.preloadPath),
   });

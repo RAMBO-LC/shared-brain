@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { compileContext, lintVault } from '../../src/brain/context.js';
+import { addEntry, buildPacket, inspectBrain } from '../../src/brain/engine.js';
+import { compressPrompt } from '../../src/brain/prompt.js';
+import { parseNote, Vault } from '../../src/brain/vault.js';
+
+const request = { role: 'reviewer', task: 'Review invitation expiry and retry behavior.' };
+const fixture = () => new Vault(fileURLToPath(new URL('../../examples/vault', import.meta.url)));
+const packetFor = (parameters = {}, notes = fixture().read().notes) =>
+  compileContext(notes, { ...request, ...parameters }, '2026-11-29');
+
+test('routes handoffs, inherits nested roles, and cites passages in a strict UTF-8 budget', () => {
+  const packet = packetFor();
+  assert.match(packet.markdown, /24 hours/);
+  assert.match(packet.markdown, /Open checks/);
+  assert.match(packet.markdown, /roles\/team\.md/);
+  assert.equal(packet.used, Buffer.byteLength(packet.markdown));
+  assert.doesNotMatch(packetFor({ role: 'qa' }).markdown, /Open checks/);
+  assert.match(packetFor({ role: 'qa' }).markdown, /roles\/team\.md/);
+  const small = packetFor({ task: 'Review invitation acceptance 例', budget: 1000 });
+  assert.ok(small.used <= 1000);
+  assert.ok(small.skipped.some(item => item.reason === 'Exceeds byte budget'));
+});
+
+test('elides exact saved prompt paragraphs with a source and leaves literal code intact', () => {
+  const paragraph = fixture().read().notes.find(note => note.id === 'invitation-notes').body.trim().split('\n\n').at(-1);
+  const task = 'Check invitation acceptance.\n\n' + paragraph;
+  const packet = packetFor({ task });
+  assert.equal(packet.compression.removed.length, 1);
+  assert.match(packet.markdown, /\[Exact context from notes\/invitation-notes\.md\]/);
+  assert.equal(packet.markdown.split(paragraph).length, 2);
+  const fenced = 'Check the output.\r\n\r\n```md\r\n\r\n' + paragraph + '\r\n\r\n```';
+  assert.equal(compressPrompt(fenced, [{ text: paragraph, path: 'notes/context.md' }]).text, fenced);
+  assert.equal(compressPrompt(paragraph, [{ text: paragraph, path: 'notes/context.md' }]).text, paragraph);
+});
+
+test('same conversation suppresses unchanged passages and invalidates changed notes', () => {
+  const original = packetFor();
+  const next = packetFor({ previous: original.manifest });
+  assert.ok(next.used < original.used / 2);
+  assert.equal(next.included.length, 0);
+  assert.equal(next.reused.length, original.included.length);
+  assert.throws(() => packetFor({ previous: original.manifest, role: 'qa' }), /same vault, role/);
+  const notes = fixture().read().notes.map(note => note.id === 'invite-contract'
+    ? parseNote(note.id, note.path, note.raw.replace('24 hours', '48 hours')) : note);
+  const updated = packetFor({ previous: next.manifest }, notes);
+  assert.deepEqual(updated.invalidated, ['invite-contract']);
+  assert.match(updated.markdown, /48 hours/);
+  assert.match(updated.markdown, /Disregard earlier passages/);
+});
+
+test('drafts, expiry and transitive supersession keep obsolete context out', () => {
+  const build = (id, fields, text) => parseNote(id, 'notes/' + id + '.md',
+    '---\n' + fields + '\n---\n\n' + text);
+  const notes = [
+    ...fixture().read().notes.filter(note => note.id !== 'invite-contract'),
+    build('old', 'kind: decision', 'Invitation expiry is 24 hours.'),
+    build('middle', 'kind: decision\nstatus: superseded\nsupersedes: [old]', 'Invitation expiry is 48 hours.'),
+    build('current', 'kind: decision\nsupersedes: [middle]', 'Invitation expiry is 72 hours.'),
+    build('draft', 'status: draft', 'Invitation expiry is 12 hours.'),
+    build('expired', 'expires: 2025-01-01', 'Invitation expiry is 18 hours.'),
+  ];
+  const packet = packetFor({}, notes);
+  assert.match(packet.markdown, /72 hours/);
+  assert.doesNotMatch(packet.markdown, /(?:24|48|12|18) hours/);
+  assert.ok(lintVault({ notes, issues: [] }, '2026-11-29').some(issue => issue.id === 'expired'));
+});
+
+test('model compression is opt-in and never counts as exact retained evidence', () => {
+  const first = packetFor({ rate: 0.5 });
+  const modelText = new Map(first.compressible.map(item => [item.digest, 'Invitation acceptance should stay idempotent across browsers.']));
+  const compact = packetFor({ rate: 0.5, modelText });
+  assert.ok(compact.used < first.used);
+  assert.match(compact.markdown, /LLMLingua-2 excerpt/);
+  assert.match(compact.markdown, /24 hours/);
+  const sameMode = packetFor({ rate: 0.5, previous: compact.manifest });
+  assert.equal(sameMode.included.length, 0);
+  const exactMode = packetFor({ previous: compact.manifest });
+  assert.ok(exactMode.included.some(item => item.id === 'invitation-notes'));
+});
+
+test('writes connected roles and handoffs into the same vault and binds manifests to the vault', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'shared-brain-test-'));
+  const other = mkdtempSync(join(tmpdir(), 'shared-brain-test-'));
+  try {
+    cpSync(fixture().root, root, { recursive: true });
+    cpSync(fixture().root, other, { recursive: true });
+    const role = addEntry(root, { kind: 'role', title: 'Frontend specialist', parent: 'implementer' });
+    assert.equal(role.path, 'roles/frontend-specialist.md');
+    assert.match(readFileSync(join(root, role.path), 'utf8'), /inherits: \["implementer"\]/);
+    const handoff = addEntry(root, { kind: 'handoff', title: 'Frontend check', from: 'reviewer', to: 'frontend-specialist', summary: 'Check the repeat invitation action.' });
+    const result = await buildPacket(root, { ...request, role: 'frontend-specialist' });
+    assert.ok(result.included.some(item => item.path === handoff.path));
+    assert.throws(() => addEntry(root, { kind: 'role', title: 'Frontend specialist', parent: '' }), /changed on disk/);
+    const original = await buildPacket(root, request);
+    await assert.rejects(() => buildPacket(other, { ...request, previous: original.manifest }), /same vault/);
+    writeFileSync(join(root, 'notes', 'broken.md'), '---\nkind: typo\n---\n');
+    assert.ok(inspectBrain(root).issues.some(item => item.id === 'broken'));
+  } finally {
+    for (const path of [root, other]) rmSync(path, { recursive: true, force: true });
+  }
+});

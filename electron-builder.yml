@@ -1,5 +1,5 @@
-appId: com.obsidia.app
-productName: Obsidia
+appId: com.sharedbrain.app
+productName: Shared Brain
 copyright: Copyright © 2026 Obsidia contributors
 
 directories:
@@ -9,6 +9,12 @@ directories:
 files:
   - out/**/*
   - package.json
+
+extraResources:
+  - from: examples/vault
+    to: examples/vault
+  - from: scripts/compress_prose.py
+    to: scripts/compress_prose.py
 
 asar: true
 
@@ -26,6 +32,6 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: Obsidia
+  shortcutName: Shared Brain
 
 npmRebuild: false

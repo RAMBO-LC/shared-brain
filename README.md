@@ -1,265 +1,81 @@
-<div align="center">
+# Shared Brain
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:7C3AED,100:4F46E5&height=200&section=header&text=Obsidia&fontSize=72&fontColor=ffffff&fontAlignY=38&desc=Local-first%20Markdown%20notes%20%E2%80%94%20inspired%20by%20Obsidian&descSize=18&descAlignY=60" alt="Obsidia" width="100%" />
+Shared Brain is a Markdown vault and context compiler for teams that build with coding agents. Give each agent a role, link that role to the team’s decisions, and build a prompt with the memory needed for its current task. The desktop workspace includes a Markdown editor, file search, backlinks, and a graph.
 
-<a href="https://github.com/niladri-1/Obsidian-Clone">
-  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=20&pause=1200&color=7C3AED&center=true&vCenter=true&width=640&lines=Vault-based+Markdown+notes;Wiki+links%2C+backlinks+%26+graph+view;Zero+accounts.+Zero+cloud.+Zero+telemetry." alt="Typing animation" />
-</a>
+## Run it
 
-<br/>
+Node.js 22.12+ on a supported Electron desktop platform.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-1.0.0-7C3AED?style=for-the-badge)](package.json)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0078D4?style=for-the-badge&logo=windows&logoColor=white)](#-packaging)
-[![Local First](https://img.shields.io/badge/Local--First-100%25-F59E0B?style=for-the-badge)](#-security--privacy)
-[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-EC4899?style=for-the-badge)](#-contributing)
-
-<br/>
-
-![Electron](https://img.shields.io/badge/Electron-47848F?style=for-the-badge&logo=electron&logoColor=white)
-![React](https://img.shields.io/badge/React_19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite_7-646CFF?style=for-the-badge&logo=vite&logoColor=white)
-![CodeMirror](https://img.shields.io/badge/CodeMirror_6-D30707?style=for-the-badge&logo=codemirror&logoColor=white)
-![Zustand](https://img.shields.io/badge/Zustand-443E38?style=for-the-badge&logo=react&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
-
-</div>
-
-<br/>
-
-## 📖 Table of Contents
-
-- [✨ Features](#-features)
-- [🧰 Tech Stack](#-tech-stack)
-- [🚀 Getting Started](#-getting-started)
-- [📜 Scripts](#-scripts)
-- [⌨️ Keyboard Shortcuts](#️-keyboard-shortcuts)
-- [📦 Packaging](#-packaging)
-- [🗂 Project Structure](#-project-structure)
-- [💾 Data & Storage](#-data--storage)
-- [🔐 Security & Privacy](#-security--privacy)
-- [🤝 Contributing](#-contributing)
-- [📄 License](#-license)
-- [👨‍💻 Author](#-author)
-
-<br/>
-
-## ✨ Features
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-
-### 🗂 Vault-Based Notes
-Open any folder as a vault. Every note is a plain `.md` file — portable, future-proof, and fully yours.
-
-### 📝 Powerful Editor
-CodeMirror 6 source editor with Markdown formatting commands, frontmatter support, inline titles, and a polished **Reading View** with callouts, footnotes, task lists, and syntax-highlighted code.
-
-### 🔗 Wiki Links & Backlinks
-Connect ideas with `[[wiki-links]]` and instantly see every note that references the current one.
-
-### 🕸 Graph View
-Explore your knowledge base visually with a global graph and a focused local graph.
-
-    </td>
-    <td width="50%" valign="top">
-
-### 🧭 Fast Navigation
-Command Palette, Quick Switcher, Outline panel, Properties panel, daily notes, and back/forward history.
-
-### 🪟 Flexible Workspace
-Multi-tab editing, split panes, collapsible sidebars, and a layout that persists per vault.
-
-### 🔍 Full-Vault Search
-Instant fuzzy search across every note, powered by MiniSearch with highlighted context snippets.
-
-### 🎨 Personalized Appearance
-Light, dark, and system themes, custom accent colors, UI & editor fonts, font size control, and `Ctrl + Scroll` zoom.
-
-    </td>
-  </tr>
-</table>
-
-<br/>
-
-## 🧰 Tech Stack
-
-| Layer | Technologies |
-| :-- | :-- |
-| **Shell** | Electron, electron-vite, electron-builder |
-| **UI** | React 19, Zustand, Immer, Lucide React, clsx |
-| **Editor** | CodeMirror 6 (autocomplete, search, language-data) |
-| **Markdown** | markdown-it, anchor, footnote & task-list plugins, highlight.js, DOMPurify, gray-matter |
-| **Search & Files** | MiniSearch, Chokidar |
-| **Tooling** | TypeScript 5.9, Vite 7, Vitest, jsdom |
-
-<br/>
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- [Node.js](https://nodejs.org/) **v20.19+** or **v22.12+**
-- npm (bundled with Node.js)
-- [Git](https://git-scm.com/)
-
-### Installation
-
-```bash
-git clone https://github.com/niladri-1/Obsidian-Clone.git
-cd Obsidian-Clone
-npm install
-```
-
-### Run in Development
-
-```bash
+```sh
+npm ci
 npm run dev
 ```
 
-### Build & Preview
+1. Select **Open demo vault**.
+2. Open **Context studio** from the layers icon in the left ribbon.
+3. Choose **Reviewer**, select **Try an invitation review**, and compile the context.
+4. Inspect the citations, then copy the packet into your coding agent. Once the agent has the packet, mark it as present in the current conversation and compile a follow-up to see which passages are reused. Use **Start fresh** after switching conversations or after your agent compacts its history.
 
-```bash
+For your own project, open a vault folder and add roles from Context studio. Use the regular editor for Markdown notes and decisions. The studio can create a handoff between two roles. You can version the vault with Git alongside your code or in a dedicated team repository. Workspaces and model data stay local. Collaboration in this version uses your existing Git workflow.
+
+## Vault format
+
+The editor can open Markdown throughout the vault. Put context-managed Markdown directly in `roles/`, `notes/`, or `sources/`, with unique lowercase kebab-case filenames. The compiler accepts YAML frontmatter and resolves simple links such as `[[invite-contract]]` and `[[notes/invite-contract#Expiry and retry]]`. File IDs are the filename without `.md`.
+
+| Field | Purpose |
+| --- | --- |
+| `kind` | `role` in `roles/`, `source` in `sources/`, or `note`, `decision`, and `handoff` in `notes/`. Unmarked files in `notes/` default to `note`. |
+| `title` | Display title. Falls back to the first H1 or the file ID. |
+| `inherits` | Ordered parent role IDs for a role. Nested roles can reuse shared team instructions. |
+| `roles` | Role IDs that raise a note’s ranking when relevant. |
+| `from`, `to` | Distinct sender and recipient role IDs for a handoff. Only the recipient gets it in compiled context. |
+| `status` | `active` (default), `draft`, or `superseded`. |
+| `expires` | Last active date in `YYYY-MM-DD` (UTC). |
+| `supersedes` | IDs of older notes that this note replaces, including earlier notes in their replacement chain. |
+| `compress` | Set to `true` on a regular note to allow optional lossy prose compression. |
+
+Use short headings for individual decisions or procedures. Keep original tickets and other evidence in `sources/` and link to them from a synthesis note. A role controls how the compiler selects context. Everyone with filesystem access to the vault can read its files.
+
+## Use it from an agent
+
+The CLI and desktop use the same compiler. For example, in an agent’s `AGENTS.md` you can tell it to run this command with its assigned role and the current task before working:
+
+```sh
+npm run --silent brain -- context \
+  --vault ./examples/vault --role reviewer \
+  --prompt 'Review invitation expiry and retry behavior.' --budget 6000
+```
+
+Use `--prompt -` to read a multiline prompt from standard input. Add `--json` for the packet, retrieval reasons, measurements, and conversation manifest. Use `--save-manifest turn-1.json` when creating a packet and `--previous turn-1.json` on the next turn after delivering it, in the same vault, role, and retained conversation. Save each subsequent manifest under a fresh filename. If the agent lost earlier messages, omit `--previous` and send a fresh packet.
+
+```sh
+npm run --silent brain -- lint --vault ./examples/vault
+```
+
+Lint reports unresolved links, absent roles, expired notes, duplicate IDs, and cycles. On each compile, active role profiles go first, followed by the task’s strongest lexical matches, role-linked passages, and relevant neighbors. Outdated passages are excluded. If previously sent memories change or become unavailable, the packet asks the agent to disregard them.
+
+## Compression
+
+1. **Select context.** The compiler ranks Markdown sections and enforces a UTF-8 byte budget for the whole packet. It shows the reasons each passage was selected.
+2. **Reuse exact context.** A standalone prose paragraph pasted after the request can become a source reference when the same text is being sent or is already in the conversation. Earlier passages are skipped only when the supplied manifest matches the current vault, role, and revision.
+3. **Compress optional prose.** LLMLingua-2 runs locally when selected. It compresses eligible excerpts from regular notes explicitly marked `compress: true`. Role instructions, decisions, handoffs, sources, and structured excerpts are kept verbatim. The preview labels model-compressed text and links to the original.
+
+LLMLingua-2 requires a separate Python 3.11 environment and a model download on the first use. The core vault and exact reuse work without Python.
+
+```sh
+python3.11 -m venv .venv
+.venv/bin/python -m pip install -r scripts/requirements-lingua.txt
+SHARED_BRAIN_PYTHON="$PWD/.venv/bin/python" npm run dev
+```
+
+On Windows set `SHARED_BRAIN_PYTHON` to the absolute path of `.venv\Scripts\python.exe` before launching. For the CLI, pass `--rate 0.5`, `0.65`, or `0.8` under the same environment. The displayed target is a model retention setting. Byte counts are exact; model token counts and billing depend on the destination provider, tokenizer, and conversation caching. Exact reuse reduces the newly sent message, while old turns can still count toward context and billing.
+
+## Development
+
+```sh
+npm test
+npm run test:brain
 npm run build
-npm run start
 ```
 
-<br/>
-
-## 📜 Scripts
-
-| Command | Description |
-| :-- | :-- |
-| `npm run dev` | Start the app with hot reload |
-| `npm run build` | Typecheck and compile main, preload, and renderer to `out/` |
-| `npm run start` | Preview the production build |
-| `npm run typecheck` | Run TypeScript checks for node, web, and test configs |
-| `npm run test` | Run the Vitest suite once |
-| `npm run test:watch` | Run Vitest in watch mode |
-| `npm run package` | Build and create the Windows x64 installer |
-| `npm run smoke:ui` | Drive the built app through UI flows over Chrome DevTools Protocol |
-
-<br/>
-
-## ⌨️ Keyboard Shortcuts
-
-| Action | Shortcut |
-| :-- | :-- |
-| Command Palette | `Ctrl` + `P` |
-| Quick Switcher | `Ctrl` + `O` |
-| New Note | `Ctrl` + `N` |
-| Save / Save All | `Ctrl` + `S` / `Ctrl` + `Alt` + `S` |
-| Close Tab | `Ctrl` + `W` |
-| Rename | `F2` |
-| Search Vault | `Ctrl` + `Shift` + `F` |
-| Open Vault | `Ctrl` + `Shift` + `O` |
-| Toggle Reading View | `Ctrl` + `E` |
-| Graph View | `Ctrl` + `G` |
-| Split Pane | `Ctrl` + `\` |
-| Toggle Left / Right Sidebar | `Ctrl` + `B` / `Ctrl` + `Shift` + `B` |
-| Back / Forward | `Alt` + `←` / `Alt` + `→` |
-| Zoom In / Out / Reset | `Ctrl` + `=` / `Ctrl` + `-` / `Ctrl` + `0` |
-| Settings | `Ctrl` + `,` |
-
-<br/>
-
-## 📦 Packaging
-
-```bash
-npm run package
-```
-
-Produces a Windows x64 NSIS installer in `release/`. Adjust `electron-builder.yml` to target other platforms.
-
-<br/>
-
-## 🗂 Project Structure
-
-```text
-Obsidian-Clone/
-├── scripts/
-│   └── smoke-ui.mjs          # End-to-end UI smoke test
-├── src/
-│   ├── main/                 # Electron main process
-│   │   └── vault/            # fs ops, registry, search, settings, tree, watcher
-│   ├── preload/              # Whitelisted contextBridge API
-│   ├── renderer/             # React application
-│   │   ├── components/       # editor, overlays, panels, reading, shell, ui, workspace
-│   │   ├── hooks/
-│   │   ├── lib/
-│   │   ├── store/            # Zustand state
-│   │   └── styles/
-│   └── shared/               # Types, IPC contracts, links, paths, frontmatter
-├── tests/                    # Vitest suites
-├── electron-builder.yml
-├── electron.vite.config.ts
-└── package.json
-```
-
-<br/>
-
-## 💾 Data & Storage
-
-| Location | Purpose |
-| :-- | :-- |
-| `<vault>/*.md` | Your notes — plain Markdown, fully portable |
-| `<vault>/.obsidia/` | Per-vault settings, appearance, workspace layout, and local trash |
-| Electron `userData/` | Global settings, recent vaults, and window state |
-
-> [!NOTE]
-> Obsidia never touches `.obsidian/` folders, so existing Obsidian vaults can be opened side by side safely.
-
-<br/>
-
-## 🔐 Security & Privacy
-
-- 🛡 **Sandboxed renderer** — `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`
-- 🔌 **Whitelisted preload API** — only explicitly exposed methods reach the renderer
-- 📁 **Vault containment** — every path is validated and confined to the open vault, with symlink checks
-- 💾 **Atomic writes** — protection against corruption on crashes or power loss
-- 🗑 **Safe deletion** — files move to `.obsidia/trash/` instead of being erased
-- 📴 **Zero telemetry** — no accounts, no cloud sync, no tracking
-
-<br/>
-
-## 🤝 Contributing
-
-Contributions, issues, and feature requests are welcome.
-
-1. Fork the repository
-2. Create your branch: `git checkout -b feature/your-feature`
-3. Commit your changes: `git commit -m "feat: add your feature"`
-4. Push the branch: `git push origin feature/your-feature`
-5. Open a Pull Request
-
-Please run `npm run typecheck` and `npm run test` before submitting.
-
-<br/>
-
-## 📄 License
-
-Distributed under the **MIT License**. See [LICENSE](LICENSE) for details.
-
-<br/>
-
-## 👨‍💻 Author
-
-<div align="center">
-
-### Niladri Chatterjee
-**Full-Stack Developer · Kolkata, West Bengal, India 🇮🇳**
-
-[![Portfolio](https://img.shields.io/badge/Portfolio-niladri1.vercel.app-7C3AED?style=for-the-badge&logo=vercel&logoColor=white)](https://niladri1.vercel.app)
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-niladri1-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://linkedin.com/in/niladri1)
-[![GitHub](https://img.shields.io/badge/GitHub-niladri--1-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/niladri-1)
-[![Email](https://img.shields.io/badge/Email-code.niladri@gmail.com-EA4335?style=for-the-badge&logo=gmail&logoColor=white)](mailto:code.niladri@gmail.com)
-
-<br/>
-
-⭐ If you like this project, consider giving it a star.
-
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:7C3AED,100:4F46E5&height=100&section=footer" alt="Footer" width="100%" />
-
-</div>
+The vault workspace is based on [Obsidia by Niladri Chatterjee](https://github.com/niladri-1/Obsidian-Clone/tree/e9db7711e9732a6ea7d2fba9250620aa4de9b0c7), retained under its [MIT license](LICENSE). The layered Markdown approach is inspired by [Andrej Karpathy’s LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f). Optional model compression uses [Microsoft LLMLingua-2](https://github.com/microsoft/LLMLingua/blob/main/DOCUMENT.md).

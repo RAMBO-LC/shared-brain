@@ -64,6 +64,10 @@ const api: VaultApi & { platform: string } = {
   loadWorkspace: () => ipcRenderer.invoke(IPC.workspaceLoad),
   saveWorkspace: (workspace: PersistedWorkspaceV1) =>
     ipcRenderer.invoke(IPC.workspaceSave, workspace),
+  brainInfo: () => ipcRenderer.invoke(IPC.brainInfo),
+  brainBuild: (input) => ipcRenderer.invoke(IPC.brainBuild, input),
+  brainAdd: (input) => ipcRenderer.invoke(IPC.brainAdd, input),
+  brainExample: () => ipcRenderer.invoke(IPC.brainExample),
   getLinks: () => ipcRenderer.invoke(IPC.linksGraph),
 
   openExternal: (url: string) => ipcRenderer.invoke(IPC.shellOpenExternal, url),

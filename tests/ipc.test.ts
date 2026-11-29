@@ -239,7 +239,7 @@ describe('IPC validation', () => {
       ok: true,
       data: { revealed: true },
     });
-    expect(shellCalls.openPath).toEqual([root]);
+    expect(shellCalls.openPath).toEqual([await fs.realpath(root)]);
     await expect(call('shell:reveal', 'notes/a.md')).resolves.toMatchObject({
       ok: true,
       data: { revealed: true },

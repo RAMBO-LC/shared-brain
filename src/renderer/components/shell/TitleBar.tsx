@@ -44,7 +44,7 @@ export function TitleBar() {
           title="Switch vault"
         >
           <span className="vault-dot" />
-          <span className="truncate">Obsidia</span>
+          <span className="truncate">Shared Brain</span>
         </button>
         <span className="title-divider" />
         <IconButton label="Go back" onClick={() => void goBack()} disabled={!canBack}>
