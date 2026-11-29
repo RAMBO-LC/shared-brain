@@ -9,6 +9,7 @@
   --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
     'Noto Sans', sans-serif;
   --font-text: var(--font-ui);
+  --font-display: 'New York', 'Iowan Old Style', Georgia, serif;
   --font-mono: 'Cascadia Code', 'SFMono-Regular', 'JetBrains Mono', Consolas, 'Liberation Mono',
     monospace;
 
@@ -20,36 +21,36 @@
   --font-code: calc(var(--base-font-size) * 0.90625);
 
   /* Blue-gray neutrals for the reading and compose surfaces. */
-  --color-base-00: #ffffff;
-  --color-base-10: #f6f8fa;
-  --color-base-20: #eef3f6;
-  --color-base-30: #e5ebef;
-  --color-base-40: #d1dce4;
-  --color-base-60: #697d8d;
-  --color-base-70: #536776;
-  --color-base-90: #253644;
-  --color-base-100: #0f1720;
+  --color-base-00: #fcfdff;
+  --color-base-10: #f0f3f9;
+  --color-base-20: #e9eef6;
+  --color-base-30: #dce4f1;
+  --color-base-40: #ccd7e8;
+  --color-base-60: #626e84;
+  --color-base-70: #515f77;
+  --color-base-90: #2c3b54;
+  --color-base-100: #19263d;
 
   --background-primary: var(--color-base-00);
-  --background-primary-alt: #ffffff;
+  --background-primary-alt: #fcfdff;
   --background-secondary: var(--color-base-10);
   --background-secondary-alt: var(--color-base-20);
   --background-modifier-hover: rgba(32, 33, 41, 0.065);
   --background-modifier-active: rgba(32, 33, 41, 0.1);
-  --background-modifier-border: #e5ecf1;
-  --background-modifier-border-strong: #cfdae3;
+  --background-modifier-border: #dfe6f1;
+  --background-modifier-border-strong: #cad5e6;
 
-  --text-normal: #0f1720;
-  --text-muted: #4c6273;
-  --text-faint: #607787;
-  --text-on-accent: #ffffff;
+  --text-normal: #19263d;
+  --text-muted: #465873;
+  --text-faint: #5c6e87;
+  --text-on-accent: #fcfdff;
   --text-error: #b23b3b;
   --text-success: #2d7a53;
   --text-warning: #96652a;
 
-  --accent-h: 204;
-  --accent-s: 88%;
-  --accent-l: 43%;
+  --accent-h: 218;
+  --accent-s: 73%;
+  --accent-l: 45%;
   --accent: hsl(var(--accent-h) var(--accent-s) var(--accent-l));
   --accent-hover: hsl(var(--accent-h) var(--accent-s) calc(var(--accent-l) - 6%));
   --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
@@ -64,6 +65,10 @@
   --color-purple: #7a5cb8;
   --color-pink: #b05a8b;
 
+  --graph-paper: #f8fafd;
+  --graph-grid: #dbe3ef;
+  --surface-raised: #ffffff;
+  --shadow-control: 0 1px 2px #20385f13, 0 8px 24px #20385f12;
   --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 9px;
@@ -85,34 +90,38 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --color-base-00: #101820;
-  --color-base-10: #0c131a;
-  --color-base-20: #16222c;
-  --color-base-30: #243441;
-  --color-base-40: #3c4e5e;
-  --color-base-60: #8da0af;
-  --color-base-70: #a9bac9;
-  --color-base-90: #e0e8ed;
-  --color-base-100: #edf4f8;
+  --color-base-00: #131c2c;
+  --color-base-10: #101726;
+  --color-base-20: #1a2537;
+  --color-base-30: #26354c;
+  --color-base-40: #3d506b;
+  --color-base-60: #9aacc6;
+  --color-base-70: #b6c4d8;
+  --color-base-90: #dce6f6;
+  --color-base-100: #e8eef9;
 
-  --background-primary: #101820;
-  --background-primary-alt: #151f28;
-  --background-secondary: #0c131a;
-  --background-secondary-alt: #16232d;
+  --background-primary: #131c2c;
+  --background-primary-alt: #192437;
+  --background-secondary: #101726;
+  --background-secondary-alt: #1d2b40;
   --background-modifier-hover: rgba(255, 255, 255, 0.065);
   --background-modifier-active: rgba(255, 255, 255, 0.11);
-  --background-modifier-border: #263643;
-  --background-modifier-border-strong: #3c4e5e;
+  --background-modifier-border: #2b3a52;
+  --background-modifier-border-strong: #3d506b;
 
-  --text-normal: #edf4f8;
-  --text-muted: #a9bac9;
-  --text-faint: #8da0af;
+  --text-normal: #e8eef9;
+  --text-muted: #b6c4d8;
+  --text-faint: #9aacc6;
   --text-error: #e58a8a;
   --text-success: #7dc7a0;
   --text-warning: #dfb478;
 
-  --accent-l: 62%;
-  --text-on-accent: #08141d;
+  --graph-paper: #151f31;
+  --graph-grid: #28364c;
+  --surface-raised: #1c2a40;
+  --shadow-control: 0 1px 3px #03081285, 0 8px 22px #03081250;
+  --accent-l: 68%;
+  --text-on-accent: #0d1727;
   --accent-hover: hsl(var(--accent-h) var(--accent-s) calc(var(--accent-l) + 6%));
   --accent-soft: color-mix(in srgb, var(--accent) 20%, transparent);
   --accent-softer: color-mix(in srgb, var(--accent) 11%, transparent);
