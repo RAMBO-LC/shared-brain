@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Clipboard, FileText, FlaskConical, Layers3, Plus, Sparkles } from 'lucide-react';
+import { ArrowUpRight, Check, Clipboard, FileText, FlaskConical, Layers3, Plus, Sparkles } from 'lucide-react';
 import type { BrainCitation, BrainEntry, BrainInfo, BrainManifest, BrainPacket, BrainRate, BrainRetrieval } from '@shared/brain';
 import { useStore } from '../../store/useStore';
 import { PromptLab, type ReasoningSettings } from './PromptLab';
@@ -113,7 +113,7 @@ export function BrainStudio({ paneId, page, hasLab }: {
   async function build() {
     setBusy(true);
     setError('');
-    setStatus('');
+    setStatus(selectedRate ? 'Selecting context and compressing eligible prose…' : 'Selecting context…');
     setPacket(undefined);
     try {
       await saveAll();
@@ -131,7 +131,9 @@ export function BrainStudio({ paneId, page, hasLab }: {
       if (!result.ok) throw new Error(result.error.message);
       setOriginal(task);
       setPacket(result.data);
+      setStatus('');
     } catch (cause) {
+      setStatus('');
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setBusy(false);
@@ -222,9 +224,9 @@ export function BrainStudio({ paneId, page, hasLab }: {
               <label>Prose compression
                 <select aria-label="Prose compression" value={selectedRate} disabled={busy} onChange={event => lab ? setLabRate(event.target.value) : setRate(event.target.value)}>
                   <option value="">Exact reuse only</option>
-                  <option value="0.8">LLMLingua-2 · 80% target</option>
-                  <option value="0.65">LLMLingua-2 · 65% target</option>
-                  <option value="0.5">LLMLingua-2 · 50% target</option>
+                  <option value="0.8">LLMLingua-2 · 80%</option>
+                  <option value="0.65">LLMLingua-2 · 65%</option>
+                  <option value="0.5">LLMLingua-2 · 50%</option>
                 </select>
               </label>
             </div>
@@ -235,8 +237,8 @@ export function BrainStudio({ paneId, page, hasLab }: {
                   <select aria-label="Ranking" value={retrieval.ranking} disabled={busy}
                     onChange={event => setRetrieval(value => ({ ...value, ranking: event.target.value as BrainRetrieval['ranking'] }))}>
                     <option value="balanced">Balanced</option>
-                    <option value="task">Favor task matches</option>
-                    <option value="role">Favor role context</option>
+                    <option value="task">Task matches</option>
+                    <option value="role">Role context</option>
                   </select>
                 </label>
                 <label>Link expansion
@@ -263,7 +265,7 @@ export function BrainStudio({ paneId, page, hasLab }: {
           </form>
           {retained ? (
             <div className="brain-retained">
-              <span>Reuse is on for this conversation.</span>
+              <span>Reusing memory from packets marked as sent.</span>
               <button type="button" className="brain-text-button" disabled={busy} onClick={() => {
                 setManifest(undefined);
                 setPacket(undefined);
@@ -282,9 +284,16 @@ export function BrainStudio({ paneId, page, hasLab }: {
         <div className="brain-output" ref={previewRef}>
           <div className="brain-section-heading">
             <h3><FileText size={16} /> Preview</h3>
-            {packet ? <button type="button" className="button ghost sm" onClick={() => void copy(packet)}>
-              <Clipboard size={14} /> Copy packet
-            </button> : null}
+            {packet ? <div className="brain-handoff-actions">
+              <button type="button" className="button ghost sm" onClick={() => void copy(packet)}>
+                <Clipboard size={14} /> Copy packet
+              </button>
+              {manifest === packet.manifest ? <span className="brain-delivered"><Check size={14} /> Marked as sent</span> :
+                <button type="button" className="button sm" onClick={() => {
+                  setManifest(packet.manifest);
+                  setStatus('This packet can now be reused for follow-ups in the same agent conversation.');
+                }}>Mark as sent</button>}
+            </div> : null}
           </div>
           <p className="brain-status" role="status">{status}</p>
           {packet ? (
@@ -300,12 +309,6 @@ export function BrainStudio({ paneId, page, hasLab }: {
                 reasoning={reasoning} onReasoning={setReasoning} onOpen={openSource} />}
               {!lab && <textarea className="brain-packet" aria-label="Markdown context packet" readOnly value={packet.markdown} rows={9} />}
               {packet.invalidated.length ? <p>Updated memory: {packet.invalidated.join(', ')}</p> : null}
-              <label className="brain-acknowledge">
-                <input type="checkbox" checked={manifest === packet.manifest} onChange={event => {
-                  setManifest(event.target.checked ? packet.manifest : undefined);
-                }} />
-                This packet is in the agent’s current conversation
-              </label>
               <Sources title="Sent in this packet" sources={packet.included} onOpen={openSource} />
               <Sources title="Already in the conversation" sources={packet.reused} onOpen={openSource} />
               {packet.skipped.length ? <details className="brain-issues"><summary>{packet.skipped.length} passages skipped</summary>
@@ -315,7 +318,7 @@ export function BrainStudio({ paneId, page, hasLab }: {
           ) : (
             <div className="brain-empty">
               <Layers3 size={29} strokeWidth={1.4} />
-              <p>Compile a task to see the Markdown packet and the notes it draws from.</p>
+              <p>{busy ? 'Preparing the packet…' : 'Compile a task to see the Markdown packet and the notes it draws from.'}</p>
             </div>
           )}
         </div>

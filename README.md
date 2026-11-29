@@ -14,7 +14,7 @@ npm run dev
 1. Select **Open demo vault**.
 2. Open **Context studio** from the layers icon in the left ribbon.
 3. Choose **Reviewer**, select **Try an invitation review**, and compile the context. Use the status bar zoom buttons to adjust the workspace.
-4. Inspect the citations, then copy the packet into your coding agent. Once the agent has the packet, mark it as present in the current conversation and compile a follow-up to see which passages are reused. Use **Start fresh** after switching conversations or after your agent compacts its history.
+4. Inspect the citations, then copy the packet into your coding agent. Once the agent has the packet, select **Mark as sent** beside **Copy packet** and compile a follow-up to see which passages are reused. Use **Start fresh** after switching conversations or after your agent compacts its history.
 
 For your own project, open a vault folder and add roles from Context studio. Use the regular editor for Markdown notes and decisions. The studio can create a handoff between two roles. The vault graph shows role inheritance, tagged memories, and handoff participants alongside ordinary note links. You can version the vault with Git alongside your code or in a dedicated team repository. Workspaces and model data stay local. Collaboration in this version uses your existing Git workflow.
 

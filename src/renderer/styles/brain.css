@@ -46,7 +46,9 @@
 .brain-metrics dd { margin: 2px 0 0; font-size: 17px; font-variant-numeric: tabular-nums; font-weight: 600; }
 .brain-output progress { width: 100%; height: 6px; accent-color: var(--brain-accent); margin-bottom: 12px; }
 .brain-packet { font-family: var(--font-mono, monospace); font-size: var(--font-small); }
-.brain-acknowledge { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: var(--font-small); color: var(--text-muted); }
+.brain-handoff-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.brain-delivered { display: inline-flex; align-items: center; gap: 4px; font-size: var(--font-small); color: var(--text-success); padding-inline: 5px; }
+.brain-output > .brain-section-heading { flex-wrap: wrap; }
 .brain-sources { margin-top: 18px; }
 .brain-sources h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 5px; font-size: var(--font-small); }
 .brain-sources h3 span { padding-inline: 5px; border-radius: 6px; color: var(--brain-accent); background: var(--brain-tint); }
