@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { compileContext, lintVault } from '../../src/brain/context.js';
-import { addEntry, buildPacket, inspectBrain } from '../../src/brain/engine.js';
+import { addEntry, brainRelationships, buildPacket, inspectBrain } from '../../src/brain/engine.js';
 import { compressPrompt } from '../../src/brain/prompt.js';
 import { parseNote, Vault } from '../../src/brain/vault.js';
 
@@ -44,6 +44,7 @@ test('same conversation suppresses unchanged passages and invalidates changed no
   const next = packetFor({ previous: original.manifest });
   assert.ok(next.used < original.used / 2);
   assert.equal(next.included.length, 0);
+  assert.equal(next.markdown.trim(), request.task);
   assert.equal(next.reused.length, original.included.length);
   assert.throws(() => packetFor({ previous: original.manifest, role: 'qa' }), /same vault, role/);
   const notes = fixture().read().notes.map(note => note.id === 'invite-contract'
@@ -104,4 +105,12 @@ test('writes connected roles and handoffs into the same vault and binds manifest
   } finally {
     for (const path of [root, other]) rmSync(path, { recursive: true, force: true });
   }
+});
+
+test('graph connects role inheritance and handoff participants from vault metadata', () => {
+  const contents = new Map(fixture().read().notes.map(note => [note.path, note.raw]));
+  const edges = brainRelationships(contents);
+  assert.ok(edges.some(edge => edge.from === 'roles/qa.md' && edge.to === 'roles/reviewer.md' && edge.alias === 'Parent role'));
+  assert.ok(edges.some(edge => edge.from === 'notes/invite-review.md' && edge.to === 'roles/implementer.md' && edge.alias === 'Handoff sender'));
+  assert.ok(edges.some(edge => edge.from === 'notes/invite-review.md' && edge.to === 'roles/reviewer.md' && edge.alias === 'Handoff recipient'));
 });

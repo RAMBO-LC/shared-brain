@@ -119,6 +119,7 @@ export function BrainStudio({ open, onClose }: { open: boolean; onClose: () => v
       const result = await window.vaultApi.brainAdd(input);
       if (!result.ok) throw new Error(result.error.message);
       useStore.setState({ tree: result.data.tree, links: result.data.links });
+      setMode(undefined);
       openSource(result.data.path);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -270,11 +271,11 @@ function EntryForm({ kind, roles, busy, onAdd }: {
         </select>
       </label> : <>
         <div className="brain-options">
-          <label>From
-            <select name="from" required disabled={busy}>{roles.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select>
+          <label><span id="brain-from-label">From</span>
+            <select name="from" aria-labelledby="brain-from-label" required disabled={busy}>{roles.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select>
           </label>
-          <label>To
-            <select name="to" required disabled={busy} defaultValue={roles[1]?.id}>
+          <label><span id="brain-to-label">To</span>
+            <select name="to" aria-labelledby="brain-to-label" required disabled={busy} defaultValue={roles[1]?.id}>
               {roles.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
             </select>
           </label>

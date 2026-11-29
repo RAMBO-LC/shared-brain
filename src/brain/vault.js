@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
-import matter from 'gray-matter';
+import { readFrontmatter } from '../shared/read-frontmatter.mjs';
 import { basename, join, resolve } from 'node:path';
 
 export const kinds = ['role', 'decision', 'note', 'handoff', 'source'];
@@ -19,16 +19,7 @@ export class VaultError extends Error {
 export function parseNote(id, path, raw) {
   let fields, body;
   try {
-    // Specify YAML so vault content cannot select another frontmatter engine.
-    const frontmatter = raw.match(/^---[ \t]*\r?\n([\s\S]*?)^---[ \t]*(?:\r?\n|$)/m);
-    if (frontmatter?.index === 0) {
-      const parsed = matter('---\n' + frontmatter[1] + '---\n', { language: 'yaml' });
-      fields = parsed.data;
-      body = raw.slice(frontmatter[0].length);
-    } else {
-      fields = {};
-      body = raw;
-    }
+    ({ data: fields, body } = readFrontmatter(raw));
   } catch {
     throw new VaultError('Invalid YAML frontmatter.');
   }

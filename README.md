@@ -16,7 +16,7 @@ npm run dev
 3. Choose **Reviewer**, select **Try an invitation review**, and compile the context.
 4. Inspect the citations, then copy the packet into your coding agent. Once the agent has the packet, mark it as present in the current conversation and compile a follow-up to see which passages are reused. Use **Start fresh** after switching conversations or after your agent compacts its history.
 
-For your own project, open a vault folder and add roles from Context studio. Use the regular editor for Markdown notes and decisions. The studio can create a handoff between two roles. You can version the vault with Git alongside your code or in a dedicated team repository. Workspaces and model data stay local. Collaboration in this version uses your existing Git workflow.
+For your own project, open a vault folder and add roles from Context studio. Use the regular editor for Markdown notes and decisions. The studio can create a handoff between two roles. The vault graph shows role inheritance, tagged memories, and handoff participants alongside ordinary note links. You can version the vault with Git alongside your code or in a dedicated team repository. Workspaces and model data stay local. Collaboration in this version uses your existing Git workflow.
 
 ## Vault format
 
@@ -57,7 +57,7 @@ Lint reports unresolved links, absent roles, expired notes, duplicate IDs, and c
 ## Compression
 
 1. **Select context.** The compiler ranks Markdown sections and enforces a UTF-8 byte budget for the whole packet. It shows the reasons each passage was selected.
-2. **Reuse exact context.** A standalone prose paragraph pasted after the request can become a source reference when the same text is being sent or is already in the conversation. Earlier passages are skipped only when the supplied manifest matches the current vault, role, and revision.
+2. **Reuse exact context.** A standalone prose paragraph pasted after the request can become a source reference when the same text is being sent or is already in the conversation. Earlier passages are skipped only when the supplied manifest matches the current vault, role, and revision. When the conversation already has all relevant passages, the packet contains only the current prompt.
 3. **Compress optional prose.** LLMLingua-2 runs locally when selected. It compresses eligible excerpts from regular notes explicitly marked `compress: true`. Role instructions, decisions, handoffs, sources, and structured excerpts are kept verbatim. The preview labels model-compressed text and links to the original.
 
 LLMLingua-2 requires a separate Python 3.11 environment and a model download on the first use. The core vault and exact reuse work without Python.
@@ -69,6 +69,10 @@ SHARED_BRAIN_PYTHON="$PWD/.venv/bin/python" npm run dev
 ```
 
 On Windows set `SHARED_BRAIN_PYTHON` to the absolute path of `.venv\Scripts\python.exe` before launching. For the CLI, pass `--rate 0.5`, `0.65`, or `0.8` under the same environment. The displayed target is a model retention setting. Byte counts are exact; model token counts and billing depend on the destination provider, tokenizer, and conversation caching. Exact reuse reduces the newly sent message, while old turns can still count toward context and billing.
+
+### Demo measurement
+
+Using the demo Reviewer task and the `o200k_base` tokenizer, the first packet measured 483 tokens. With LLMLingua-2 enabled at a 50% prose retention target, it measured 453 tokens. Repeating the task after confirming the first packet was in the same conversation sent 9 new tokens. These measurements cover the emitted text for one demo task. They do not measure answer quality or a provider’s billed usage.
 
 ## Development
 

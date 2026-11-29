@@ -316,6 +316,7 @@ export interface LinkGraphInput {
   contents: Map<string, string>;
   allPaths?: string[];
   aliases?: Record<string, string[]>;
+  relationships?: LinkGraphEdge[];
 }
 
 export interface LinkGraphEdge {
@@ -376,6 +377,13 @@ export function buildLinkGraph(input: LinkGraphInput): LinkGraphResult {
       } else if (!to && isMarkdownPath(link.target)) {
         unresolved.push({ from, target: link.target });
       }
+    }
+  }
+
+  const linked = new Set(edges.map(edge => edge.from + '\0' + edge.to));
+  for (const edge of input.relationships ?? []) {
+    if (edge.to && markdownSet.has(edge.from) && markdownSet.has(edge.to) && !linked.has(edge.from + '\0' + edge.to)) {
+      edges.push(edge);
     }
   }
 

@@ -1,5 +1,5 @@
 import MiniSearch, { type SearchResult as MiniSearchResult } from 'minisearch';
-import matter from 'gray-matter';
+import { readFrontmatter } from '../../shared/read-frontmatter.mjs';
 import { LIMITS } from '../../shared/ipc';
 import { parseHeadings, parseTags } from '../../shared/links';
 import { noteTitle } from '../../shared/paths';
@@ -32,9 +32,9 @@ function documentFor(path: string, content: string, extraAliases: string[] = [])
   let body = content;
   let data: Record<string, unknown> = {};
   try {
-    const parsed = matter(content);
-    body = parsed.content;
-    data = parsed.data as Record<string, unknown>;
+    const parsed = readFrontmatter(content);
+    body = parsed.body;
+    data = parsed.data;
   } catch {
     // A malformed frontmatter block must not make the note unindexable.
   }

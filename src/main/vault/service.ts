@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import matter from 'gray-matter';
+import { brainRelationships } from '../../brain/engine.js';
+import { readFrontmatter } from '../../shared/read-frontmatter.mjs';
 import { buildLinkGraph, rewriteLinks, buildFileIndex } from '../../shared/links';
 import { basename, dirname, isMarkdownPath, noteTitle, toPosix } from '../../shared/paths';
 import type {
@@ -46,7 +47,7 @@ export interface VaultServiceEvents {
 
 function aliasesOf(content: string): string[] {
   try {
-    const data = matter(content).data as Record<string, unknown>;
+    const data = readFrontmatter(content).data;
     const value = data.aliases ?? data.alias;
     if (Array.isArray(value)) return value.map(String).filter(Boolean);
     if (typeof value === 'string') {
@@ -154,6 +155,7 @@ export class VaultService {
       contents: this.contents,
       allPaths: this.tree.files,
       aliases: aliasRecord,
+      relationships: brainRelationships(this.contents),
     });
     this.search.rebuild(this.contents, aliasRecord);
   }
@@ -222,6 +224,7 @@ export class VaultService {
       contents: this.contents,
       allPaths: this.tree.files,
       aliases: aliasRecord,
+      relationships: brainRelationships(this.contents),
     });
   }
 

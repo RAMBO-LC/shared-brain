@@ -184,7 +184,7 @@ export function compileContext(notes, { role, task, budget = defaultBudget, prev
     const block = '\n## ' + note.title + '\n\nSource: ' + note.path + (part.heading ? ' | ' + part.heading : '') + '\n\n' + content + '\n';
     const size = bytes(block);
     const citation = { id: note.id, path: note.path, title: note.title, heading, bytes: size, reasons };
-    const normalized = part.text.replace(/^#{1,6} .*\n/, '').replace(/\s+/g, ' ').trim();
+    const normalized = part.text.replace(/^#{1,6} .*\n/, '').trim();
     if (retained.has(digest) || (rate !== undefined && prose && retained.has(variant(digest, rate)))) {
       seen.add(normalized);
       reused.push(citation);
@@ -210,7 +210,9 @@ export function compileContext(notes, { role, task, budget = defaultBudget, prev
     seen.add(normalized);
     included.push({ ...citation, modelCompressed: Boolean(useModel) });
   }
-  const markdown = packet(prompt.text, blocks);
+  const markdown = prior.length && !blocks.length && !invalidated.length
+    ? prompt.text + '\n'
+    : packet(prompt.text, blocks);
   if (bytes(markdown) > budget) throw new VaultError('Increase the budget to fit the prompt and any update notices.');
   return {
     role, budget, used: bytes(markdown), markdown, included, reused, skipped, invalidated,

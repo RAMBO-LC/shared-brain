@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { compileContext, lintVault } from './context.js';
 import { hashText } from './prompt.js';
-import { createMarkdown, Vault, VaultError } from './vault.js';
+import { createMarkdown, maxNoteBytes, parseNote, Vault, VaultError } from './vault.js';
 
 export function inspectBrain(root) {
   const snapshot = new Vault(root).read();
@@ -64,7 +64,7 @@ export function addEntry(root, input) {
     const { roles } = inspectBrain(root);
     if (input.parent && !roles.some(role => role.id === input.parent)) throw new VaultError('Choose an existing parent role.');
     const fields = { title, kind: 'role', inherits: input.parent ? [input.parent] : [] };
-    return vault.save({ id, raw: createMarkdown(fields, '## Responsibilities\n\nDescribe this role and link to its key decisions using [[note-id]].') });
+    return vault.save({ id, raw: createMarkdown(fields, '## Responsibilities\n\nDescribe this role and add links to its key decisions.') });
   }
   if (input.kind !== 'handoff' || typeof input.summary !== 'string' || !input.summary.trim()) {
     throw new VaultError('Describe the handoff before saving.');
@@ -87,4 +87,35 @@ export function seedExample(root, template) {
     rmSync(staging, { recursive: true, force: true });
   }
   return root;
+}
+
+export function brainRelationships(contents) {
+  const notes = new Map();
+  for (const [path, raw] of contents) {
+    const match = path.match(/^(roles|notes|sources)\/([a-z0-9]+(?:-[a-z0-9]+)*)\.md$/);
+    if (!match || Buffer.byteLength(raw) > maxNoteBytes) continue;
+    try {
+      const note = parseNote(match[2], path, raw);
+      if (note.status === 'active') notes.set(path, note);
+    } catch {
+      // Studio lint reports malformed notes.
+    }
+  }
+  const edges = [];
+  for (const note of notes.values()) {
+    const relationships = [
+      [note.from, 'Handoff sender'],
+      [note.to, 'Handoff recipient'],
+      ...note.inherits.map(id => [id, 'Parent role']),
+      ...note.roles.map(id => [id, 'Role memory']),
+    ];
+    const seen = new Set();
+    for (const [id, alias] of relationships) {
+      const to = 'roles/' + id + '.md';
+      if (notes.get(to)?.kind !== 'role' || to === note.path || seen.has(to)) continue;
+      seen.add(to);
+      edges.push({ from: note.path, target: id, to, alias, embed: false });
+    }
+  }
+  return edges;
 }

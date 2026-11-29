@@ -58,3 +58,6 @@
   .brain-grid { grid-template-columns: minmax(0, 1fr); }
   .brain-output { border-inline-start: 0; border-top: 1px solid var(--background-modifier-border); }
 }
+.brain-text-button, .brain-sources button { background: transparent; border: 0; }
+.brain-sources button { border-radius: var(--radius-xs); }
+.brain-sources button:hover { background: var(--background-modifier-hover); }
